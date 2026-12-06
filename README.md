@@ -350,6 +350,10 @@ rung A.
 | | `gibbs_attained` | equality at the Gibbs state, so it is a maximum |
 | `FinsterJensen.lean` | `finsterEntropy_nonneg` | `log ⨍ exp(βγ) dμ ≥ 0` when `⨍ γ dμ = 0` |
 | | `finsterEntropy_eq_zero_iff` | zero iff `βγ = 0` almost everywhere |
+| `FinsterEntanglement.lean` | `entanglement_nonpos_of_subadditive` | subadditivity of the localised entropy forces `ℰ ≤ 0` |
+| | `excess_nonneg_iff` | at a fixed configuration, `ℰ ≥ 0` iff `⨍eˣ·⨍eʸ ≤ ⨍eˣeʸ` |
+| | `excess_cancel_neg`, `excess_self_pos` | both signs occur |
+| | `cgf_add_cgf_nonneg` | only the sum over a region and its complement is controlled |
 
 **Bekenstein.**  Casini's form of the bound is positivity of relative entropy
 against the vacuum.  `bekenstein_gap` holds with no positivity or
@@ -367,8 +371,22 @@ Systems*, and its equality case.  Scope matters here: `γ` is an arbitrary
 integrable function and `μ` an arbitrary finite non-zero measure.  The surface
 layer integral, the unitary group and the integrability of `γ` on it are
 hypotheses, not constructions, so this verifies the Jensen step and nothing
-else about causal fermion systems.  His open questions — subadditivity of the
-localised entropy, and the sign of the entanglement entropy — are untouched.
+else about causal fermion systems.  His open questions are taken up in the next file.
+
+**Finster's entanglement entropy.**  He leaves open whether the localised
+entropy is subadditive and whether `ℰ(V) = 𝒮(total) - 𝒮(V) - 𝒮(M ∖ V)` is
+non-negative.  Three things follow from the definitions alone.  The two
+properties pull in opposite directions: subadditivity over `V` and its
+complement *is* `ℰ ≤ 0`, so both together force `ℰ = 0`.  At a fixed
+configuration the sign of `ℰ` is the sign of a covariance of `eˣ` and `eʸ`
+under the reference measure, and both signs occur, so no Jensen-type argument
+can settle it.  And the zero-mean constraint is imposed on the total only, so
+his positivity proof does not cover the localised entropy of a single region.
+
+This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
+at one configuration; whether actual surface layer integrals realise the
+cancelling or agreeing cases, and what his nested infima and `liminf` do, is
+not addressed.
 
 ## Building
 
