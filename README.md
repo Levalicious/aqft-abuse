@@ -383,6 +383,24 @@ under the reference measure, and both signs occur, so no Jensen-type argument
 can settle it.  And the zero-mean constraint is imposed on the total only, so
 his positivity proof does not cover the localised entropy of a single region.
 
+`excess_add_const` adds that the quantity is blind to constant shifts of
+either region's exponent, so the admissibility constraint cannot affect its
+sign.
+
+**The smallest causal fermion system.**  `CausalFermion.lean` proves that in
+spin dimension one the Lagrangian is a function of the trace `t` and
+determinant `d` of `xy` alone,
+`ℒ = ½ max (t² - 4d) 0 + κ max t² (4d)`, with the two branches being timelike
+and spacelike separation.  `experiments/cfs_small.py` uses that closed form
+(checked there against direct eigenvalues to `1e-15`) on a two-dimensional
+Hilbert space, where the points of `ℱ` are a sphere and unitaries act as
+rotations.  Monte Carlo over Haar measure, 244 random configurations: 134 give
+a negative value and 95 a positive one, each beyond four standard errors.
+Regions on opposite sides of the time cut are anticorrelated and give a
+negative value; regions on the same side give a positive one.  That is
+numerical evidence, not a theorem, and the point configurations are not
+minimisers of the causal action.
+
 This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
 at one configuration; whether actual surface layer integrals realise the
 cancelling or agreeing cases, and what his nested infima and `liminf` do, is

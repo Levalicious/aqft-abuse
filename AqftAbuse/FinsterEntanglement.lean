@@ -167,6 +167,44 @@ theorem excess_neg_iff [IsFiniteMeasure μ] [NeZero μ] {X Y : α → ℝ}
         < (⨍ x, Real.exp (X x) ∂μ) * (⨍ x, Real.exp (Y x) ∂μ) := by
   rw [← not_le, excess_nonneg_iff hXe hYe hXYe, not_le]
 
+/-! ## The constraint cannot matter -/
+
+/-- Shifting the exponent by a constant shifts the functional by it. -/
+theorem cgf_add_const [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
+    (hXe : Integrable (fun x => Real.exp (X x)) μ) (c : ℝ) :
+    cgf μ (fun x => X x + c) = cgf μ X + c := by
+  have hpos := average_exp_pos hXe
+  have hfun : (fun x => Real.exp (X x + c)) = fun x => Real.exp (X x) * Real.exp c := by
+    funext x; rw [Real.exp_add]
+  have havg : ⨍ x, Real.exp (X x) * Real.exp c ∂μ
+      = (⨍ x, Real.exp (X x) ∂μ) * Real.exp c := by
+    rw [average_eq, average_eq, integral_mul_const, smul_eq_mul, smul_eq_mul, mul_assoc]
+  rw [cgf, cgf, hfun, havg, Real.log_mul hpos.ne' (Real.exp_pos c).ne', Real.log_exp]
+
+/-- **The entanglement-shaped quantity is blind to constant shifts** of either
+region's exponent.  So the zero-mean (admissibility) constraint, which only
+fixes such a constant, cannot affect its sign. -/
+theorem excess_add_const [IsFiniteMeasure μ] [NeZero μ] {X Y : α → ℝ}
+    (hXe : Integrable (fun x => Real.exp (X x)) μ)
+    (hYe : Integrable (fun x => Real.exp (Y x)) μ)
+    (hXYe : Integrable (fun x => Real.exp (X x + Y x)) μ) (a b : ℝ) :
+    excess μ (fun x => X x + a) (fun x => Y x + b) = excess μ X Y := by
+  have hsum : (fun x => X x + a + (Y x + b)) = fun x => X x + Y x + (a + b) := by
+    funext x; ring
+  rw [excess, excess, hsum, cgf_add_const hXYe, cgf_add_const hXe, cgf_add_const hYe]
+  ring
+
+/-- Strict Jensen for one region. -/
+theorem average_lt_cgf [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
+    (hX : Integrable X μ) (hexp : Integrable (fun x => Real.exp (X x)) μ)
+    (hne : ¬ X =ᵐ[μ] Function.const α (⨍ x, X x ∂μ)) :
+    ⨍ x, X x ∂μ < cgf μ X := by
+  rcases strictConvexOn_exp.ae_eq_const_or_map_average_lt (μ := μ) (f := X)
+      Real.continuous_exp.continuousOn isClosed_univ
+      (Eventually.of_forall fun _ => mem_univ _) hX hexp with hc | hlt
+  · exact absurd hc hne
+  · exact (Real.lt_log_iff_exp_lt (average_exp_pos hexp)).mpr hlt
+
 /-! ## Both signs occur -/
 
 /-- When the two regions cancel, the combination is minus the sum of two
@@ -199,6 +237,23 @@ theorem excess_cancel_neg [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
     finsterEntropy_pos (neg_ne_zero.mpr one_ne_zero) hX
       (by simpa only [neg_one_mul] using hXe') h0 hne
   rw [excess_cancel]
+  linarith
+
+/-- **Cancelling regions, with no constraint at all.**  If `Y = -X` and `X` is
+not almost everywhere constant, the value is strictly negative. -/
+theorem excess_cancel_neg' [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
+    (hX : Integrable X μ)
+    (hXe : Integrable (fun x => Real.exp (X x)) μ)
+    (hXe' : Integrable (fun x => Real.exp (-X x)) μ)
+    (hne : ¬ X =ᵐ[μ] Function.const α (⨍ x, X x ∂μ)) :
+    excess μ X (fun x => -X x) < 0 := by
+  have htot : cgf μ (fun x => X x + -X x) = 0 := by
+    simp only [add_neg_cancel]
+    rw [cgf_const]
+  have h1 := average_lt_cgf hX hXe hne
+  have h2 := average_le_cgf (X := fun x => -X x) hX.neg hXe'
+  rw [average_neg] at h2
+  rw [excess, htot]
   linarith
 
 /-- When the two regions agree, the combination is non-negative. -/
@@ -252,6 +307,10 @@ theorem excess_self_pos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
 #print axioms cgf_add_cgf_nonneg
 #print axioms excess_nonneg_iff
 #print axioms excess_neg_iff
+#print axioms cgf_add_const
+#print axioms excess_add_const
+#print axioms average_lt_cgf
+#print axioms excess_cancel_neg'
 #print axioms excess_cancel
 #print axioms excess_cancel_neg
 #print axioms excess_self_nonneg
