@@ -110,14 +110,13 @@ Still open within A: general `supp ρ ⊆ supp σ` without `σ` of full support.
 | `RankOneSpan.lean` | the matrix units span; eigenvalues determine the operator |
 | `ModularFlow.lean` | group law, and the flow depends only on the reference |
 | `Polar.lean` | `Ψ = ρ^{1/2}` constructed, `S = J Δ^{1/2}`, `J 𝒜 J = 𝒜'` |
+| `ComplexPowers.lean` | `hermFun`, `ρ^{it}`, and the flow as an ℝ-action |
 
 `CFC.sqrt` supplies the square root, so the `ΨΨ† = Ψ†Ψ = ρ` hypothesis carried
 through every earlier file is discharged rather than assumed, and
 `araki_nonneg_sqrt` is about the actual vector.  The modular conjugation turns
 out to be **just the adjoint**, `J y = y†`, which makes both the polar
 decomposition and `J 𝒜 J = 𝒜'` one-line computations.
-
-| `ComplexPowers.lean` | `hermFun`, `ρ^{it}`, and the flow as an ℝ-action |
 
 `Matrix.IsHermitian.cfc` is `ℝ`-valued and `CFC.rpow` gives real powers, so
 neither reaches `x ↦ x^{it}`.  `hermFun` widens the codomain — a `𝕜`-valued
@@ -126,13 +125,63 @@ real theorem is that it is **multiplicative in `f`**, because `V† V = 1`
 collapses the middle of a product.  The group law `ρ^{is} ρ^{it} = ρ^{i(s+t)}`,
 the unitarity, and the flow being an `ℝ`-action are all corollaries of that.
 
-Still open within B:
+Nothing analytic is open within B.
 
-* **the Unruh `2π`** — the flow is now a genuine one-parameter group, but
-  identifying its parameter with boost rapidity needs geometry this model has
-  none of: there is no spacetime here, only a matrix algebra.
+**C. Geometric modular action — the inversion.**
 
-**C. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
+Rung B left the Unruh `2π` looking blocked on geometry a matrix algebra does
+not have.  That was the wrong diagnosis.  Buchholz–Dreyer–Florig–Summers
+([math-ph/9805026](https://arxiv.org/abs/math-ph/9805026)) run the implication
+the other way: **the modular data generates the geometry.**  Their Condition of
+Geometric Modular Action is
+
+  `J_{W₁} ℜ(W₂) J_{W₁} = ℜ(W₁ ∘ W₂)`
+
+and the hypothesis list is the point — no manifold, no metric, no Lorentz
+group.  BDFS even weaken the net axiom: the index `(I, ≤)` need only be a
+**partially ordered set**, with `i ↦ 𝒜ᵢ` an order-preserving bijection.  A
+causal set, being a locally finite poset, qualifies.
+
+`CGMA.lean` formalises that combinatorial core.  `S` is an opaque type and
+`conj w` an opaque involution, because every step needs only involutivity and
+injectivity; carrying Hilbert spaces would add hypotheses no theorem uses.
+
+| group | content |
+| --- | --- |
+| `CGMA` | `circ_circ`: `w₁ ∘ (w₁ ∘ w₂) = w₂`, from `J² = 1` and injectivity alone |
+| | `reflection`: every region acts on the index set as an involutive bijection |
+| `CGMAWithCommutant` | `W ∘ W = W'` — wedge duality off the diagonal |
+| `CausalReflections` | BDFS (3.4); gives `W'' = W` and the double commutant |
+| `CGMAWithFlow` | flow stability induces an `ℝ`-action on the index set |
+| `ModularStability` | `Δ_W^{it} ∈ 𝒥`, and the minimality it expresses |
+
+Two things fall out that are usually assumed.  `commutant_commutant_alg` is von
+Neumann's double-commutant identity as a *consequence* of (3.4) rather than a
+hypothesis about weak closures — BDFS note they "deduce, not postulate,
+locality and Haag duality".  And `modConj_lmul_modConj` from `Polar.lean` turns
+out to be the `W₁ = W₂` instance of the CGMA condition: we proved its diagonal
+before knowing the condition existed.
+
+The `2π` is also not what it looked like.  It lives in Borchers' relation
+`Δ^{it} V(ℓ) Δ^{-it} = V(e^{-2πt}ℓ)`, which BDFS call "precisely the
+relationship which would result if `Δ^{it}` implemented the subgroup of boosts
+leaving the wedge invariant" and which is **equivalent to the spectrum
+condition**.  They then *derive* `α ∈ {±2π}`, and show Borchers already follows
+from modular stability.  So the `2π` is what positivity of the energy looks
+like algebraically — neither a convention nor an extra axiom.
+
+Still open within C: the induced bijections are proved to form an `ℝ`-action,
+**not** proved to be boosts.  That needs `ℝ⁴`, the translations `V(ℓ)`, and a
+spectrum condition.
+
+An audit note worth keeping.  The involution-side theorems depend on
+`Classical.choice` **alone** — no `propext`, no `Quot.sound` — while anything
+touching `ℝ` or `Subgroup` picks both up.  The geometric content of CGMA
+really is combinatorics, and the audit detects exactly where analysis enters.
+BDFS say the same thing in prose: "the *only* role played by the modular groups
+`Δ_W^{it}` is to characterize algebraically the spectrum condition."
+
+**D. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
 has essentially no unbounded operator theory.  Not a scoping choice — a missing
 prerequisite.
 
@@ -148,3 +197,7 @@ hours.  Pinned to `leanprover/lean4:v4.32.2` and the matching mathlib revision.
   [arXiv:1803.04993](https://arxiv.org/abs/1803.04993)
 * Casini, *Relative entropy and the Bekenstein bound*,
   [arXiv:0804.2182](https://arxiv.org/abs/0804.2182)
+* Buchholz, Dreyer, Florig, Summers, *Geometric modular action and spacetime
+  symmetry groups*, [math-ph/9805026](https://arxiv.org/abs/math-ph/9805026)
+* Bisognano, Wichmann, *On the duality condition for a Hermitian scalar
+  field*, J. Math. Phys. 16 (1975) 985
