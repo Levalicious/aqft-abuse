@@ -401,6 +401,31 @@ negative value; regions on the same side give a positive one.  That is
 numerical evidence, not a theorem, and the point configurations are not
 minimisers of the causal action.
 
+**On a proven minimiser.**  Finster and Schiefeneder (arXiv:1012.1589,
+Corollary 6.1) prove that for `τ ≤ √2` the octahedron with equal weights is a
+minimiser of the causal action on this sphere.  Taking it as both vacuum and
+interacting system, and averaging over the whole rotation group:
+
+* `experiments/cfs_octahedron.py` enumerates every admissible configuration
+  (57164 of them).  The fixed-configuration value is negative in about 98% and
+  positive in under 1%.
+* `experiments/cfs_octahedron_inf.py` then takes his infimum over past sets.
+  With the whole group the infimum over `h` is trivial by Haar invariance.  The
+  result flips: `ℰ > 0` for all 62 regions and all 8 vacuum past sets tried.
+* `experiments/cfs_decomp.py` shows why.  The total entropy is about `+0.001`,
+  but every one of the 186 localised entropies computed is **negative**, down
+  to `-3.6`.  The infimum pushes the region into the future, where its surface
+  layer integral is `≤ 0` (`cgf_nonpos_of_nonpos`, `cgf_neg_of_nonpos`).
+
+So in this model `ℰ ≥ 0` holds, but only as the artefact
+`entanglement_nonneg_of_localized_nonpos` describes, and subadditivity fails.
+The localised entropy of the vacuum against itself is negative.
+
+Deviations from his setup, any of which could change this: the whole group
+instead of his subset `𝒢^{t₀}`; every subset allowed as a past set; no time
+cutoff; `κ = 0` and the compact setting, which is where the octahedron is
+proved minimal.  Monte Carlo, not proof.
+
 This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
 at one configuration; whether actual surface layer integrals realise the
 cancelling or agreeing cases, and what his nested infima and `liminf` do, is
@@ -420,6 +445,8 @@ hours.  Pinned to `leanprover/lean4:v4.32.2` and the matching mathlib revision.
   [arXiv:0804.2182](https://arxiv.org/abs/0804.2182)
 * Finster, *A Notion of Entropy for Causal Fermion Systems*,
   [arXiv:2103.14980](https://arxiv.org/abs/2103.14980)
+* Finster, Schiefeneder, *On the support of minimizers of causal variational
+  principles*, [arXiv:1012.1589](https://arxiv.org/abs/1012.1589)
 * Buchholz, Dreyer, Florig, Summers, *Geometric modular action and spacetime
   symmetry groups*, [math-ph/9805026](https://arxiv.org/abs/math-ph/9805026)
 * Bisognano, Wichmann, *On the duality condition for a Hermitian scalar

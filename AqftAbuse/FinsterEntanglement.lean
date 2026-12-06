@@ -139,6 +139,55 @@ theorem cgf_add_cgf_nonneg [IsFiniteMeasure μ] [NeZero μ] {X Y : α → ℝ}
   rw [average_add_eq hX hY] at h0
   linarith
 
+/-! ## A region pushed into the future has non-positive entropy -/
+
+/-- If a region's exponent is non-positive, so is its functional.
+
+A localised surface layer integral is a past part minus a future part.  When
+the infimum over past sets can place the whole region in the future, the
+exponent is `≤ 0` and nothing in the definition stops the localised entropy
+from being negative. -/
+theorem cgf_nonpos_of_nonpos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
+    (hXe : Integrable (fun x => Real.exp (X x)) μ) (h : ∀ x, X x ≤ 0) :
+    cgf μ X ≤ 0 := by
+  have hint : ∫ x, Real.exp (X x) ∂μ ≤ ∫ _x, (1 : ℝ) ∂μ :=
+    integral_mono hXe (integrable_const 1) fun x => Real.exp_le_one_iff.mpr (h x)
+  have hle : ⨍ x, Real.exp (X x) ∂μ ≤ ⨍ _x, (1 : ℝ) ∂μ := by
+    rw [average_eq, average_eq, smul_eq_mul, smul_eq_mul]
+    exact mul_le_mul_of_nonneg_left hint (inv_nonneg.mpr measureReal_nonneg)
+  rw [average_const] at hle
+  exact Real.log_nonpos (average_exp_pos hXe).le hle
+
+/-- Strictly negative unless the exponent vanishes almost everywhere. -/
+theorem cgf_neg_of_nonpos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
+    (hXe : Integrable (fun x => Real.exp (X x)) μ) (h : ∀ x, X x ≤ 0)
+    (hne : ¬ X =ᵐ[μ] 0) : cgf μ X < 0 := by
+  refine lt_of_le_of_ne (cgf_nonpos_of_nonpos hXe h) fun h0 => hne ?_
+  have hone : ⨍ x, Real.exp (X x) ∂μ = 1 :=
+    Real.eq_one_of_pos_of_log_eq_zero (average_exp_pos hXe) h0
+  have hm : (0 : ℝ) < μ.real univ := measureReal_univ_pos
+  have hI : ∫ x, Real.exp (X x) ∂μ = μ.real univ := by
+    rw [average_eq, smul_eq_mul] at hone
+    field_simp at hone
+    linarith
+  have hzero : ∫ x, (1 - Real.exp (X x)) ∂μ = 0 := by
+    rw [integral_sub (integrable_const 1) hXe, hI, integral_const, smul_eq_mul, mul_one,
+      sub_self]
+  have hnn : 0 ≤ᵐ[μ] fun x => 1 - Real.exp (X x) :=
+    Eventually.of_forall fun x => sub_nonneg.mpr (Real.exp_le_one_iff.mpr (h x))
+  have hae := (integral_eq_zero_iff_of_nonneg_ae hnn ((integrable_const 1).sub hXe)).mp hzero
+  exact hae.mono fun x hx => by
+    have hx' : 1 - Real.exp (X x) = 0 := hx
+    have : Real.exp (X x) = 1 := by linarith
+    exact Real.exp_eq_one_iff (X x) |>.mp this
+
+/-- **Non-negativity of `ℰ` can be an artefact.**  If the total is `≥ 0` while
+both localised entropies are `≤ 0`, then `ℰ ≥ 0` — for no better reason than
+that the pieces have the wrong sign. -/
+theorem entanglement_nonneg_of_localized_nonpos {Stot SV SVc : ℝ}
+    (ht : 0 ≤ Stot) (hV : SV ≤ 0) (hVc : SVc ≤ 0) : 0 ≤ Stot - SV - SVc := by
+  linarith
+
 /-- The entanglement-shaped combination at a fixed configuration. -/
 noncomputable def excess (μ : Measure α) (X Y : α → ℝ) : ℝ :=
   cgf μ (fun x => X x + Y x) - cgf μ X - cgf μ Y
@@ -305,6 +354,9 @@ theorem excess_self_pos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
 #print axioms cgf_const
 #print axioms average_add_eq
 #print axioms cgf_add_cgf_nonneg
+#print axioms cgf_nonpos_of_nonpos
+#print axioms cgf_neg_of_nonpos
+#print axioms entanglement_nonneg_of_localized_nonpos
 #print axioms excess_nonneg_iff
 #print axioms excess_neg_iff
 #print axioms cgf_add_const
