@@ -1432,6 +1432,74 @@ theorem exists_delta_norm_yosidaFactor_sub_self_lt (hsa : IsSelfAdjoint A)
 
 #print axioms exists_delta_norm_yosidaFactor_sub_self_lt
 
+/-! ### Stone, step 5a: telescoping for commuting contractions
+
+The engine of step 5.  For commuting contractions `S`, `T`,
+
+  `‖Sⁿy - Tⁿy‖ ≤ n·‖(S - T)y‖`
+
+which is the estimate that turns "`R_s → I` as `s → 0`" into "`R_{t/n}ⁿ` is
+Cauchy in `n`".  The proof is induction, and the only two facts it uses are the
+contraction bounds and that `S - T` can be pushed through `Tⁿ` — which is
+commutativity.
+
+Stated for arbitrary continuous linear maps on a normed space, not for the
+resolvent, because nothing here is about the resolvent. -/
+
+section Telescope
+
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℂ F]
+
+/-- For continuous linear maps the monoid product *is* composition, so this is
+definitional. -/
+theorem mul_apply_eq (S T : F →L[ℂ] F) (y : F) : (S * T) y = S (T y) := rfl
+
+/-- Powers of a contraction are contractions. -/
+theorem norm_pow_apply_le {S : F →L[ℂ] F} (hS : ∀ y, ‖S y‖ ≤ ‖y‖) :
+    ∀ (m : ℕ) (z : F), ‖(S ^ m) z‖ ≤ ‖z‖ := by
+  intro m
+  induction m with
+  | zero => intro z; simp
+  | succ k ih =>
+      intro z
+      have hsp : (S ^ (k + 1)) z = S ((S ^ k) z) := by rw [pow_succ']; rfl
+      rw [hsp]
+      exact le_trans (hS _) (ih z)
+
+/-- **Telescoping estimate.**  For commuting contractions, the `n`-th powers
+differ by at most `n` times the difference. -/
+theorem norm_pow_apply_sub_pow_apply_le {S T : F →L[ℂ] F} (hST : Commute S T)
+    (hS : ∀ y, ‖S y‖ ≤ ‖y‖) (hT : ∀ y, ‖T y‖ ≤ ‖y‖) (n : ℕ) (y : F) :
+    ‖(S ^ n) y - (T ^ n) y‖ ≤ n * ‖S y - T y‖ := by
+  induction n generalizing y with
+  | zero => simp
+  | succ n ih =>
+      have hcomm : S ((T ^ n) y) = (T ^ n) (S y) :=
+        congrArg (fun M : F →L[ℂ] F => M y) (hST.pow_right n)
+      have hTT : T ((T ^ n) y) = (T ^ n) (T y) :=
+        congrArg (fun M : F →L[ℂ] F => M y) ((Commute.refl T).pow_right n)
+      have hsS : (S ^ (n + 1)) y = S ((S ^ n) y) := by rw [pow_succ']; rfl
+      have hsT : (T ^ (n + 1)) y = T ((T ^ n) y) := by rw [pow_succ']; rfl
+      rw [hsS, hsT]
+      have hchain : S ((S ^ n) y) - T ((T ^ n) y)
+          = S ((S ^ n) y - (T ^ n) y) + (T ^ n) (S y - T y) := by
+        rw [map_sub, map_sub, ← hcomm, ← hTT]
+        abel
+      rw [hchain]
+      refine le_trans (norm_add_le _ _) ?_
+      have hb1 : ‖S ((S ^ n) y - (T ^ n) y)‖ ≤ (n : ℝ) * ‖S y - T y‖ :=
+        le_trans (hS _) (ih y)
+      have hb2 : ‖(T ^ n) (S y - T y)‖ ≤ ‖S y - T y‖ := norm_pow_apply_le hT n _
+      have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by push_cast; ring
+      rw [hcast]
+      linarith
+
+end Telescope
+
+#print axioms mul_apply_eq
+#print axioms norm_pow_apply_le
+#print axioms norm_pow_apply_sub_pow_apply_le
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
