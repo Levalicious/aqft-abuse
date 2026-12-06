@@ -803,6 +803,76 @@ theorem cayley_bijective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
 #print axioms cayley_surjective
 #print axioms cayley_bijective
 
+/-! ### Into the C⋆-algebra: `U` as a unitary element
+
+This is the first point in the whole development where mathlib's machinery is
+*consumed* rather than built toward.  `LinearIsometryEquiv.ofSurjective`
+packages `U` as an isometric equivalence, and `Unitary.linearIsometryEquiv`
+carries that to a genuine unitary element of the C⋆-algebra `E →L[ℂ] E` — where
+the continuous functional calculus lives.
+
+`cayley_eq_self_imp_zero` is the condition the *inverse* transform needs.  The
+pullback `A = i(1 + U)(1 - U)⁻¹` requires `1 - U` to be injective, equivalently
+`1 ∉` the point spectrum of `U`; and it is, because `U y = y` forces
+`(A - i)x = (A + i)x`, i.e. `2i·x = 0`. -/
+
+/-- `U` as a linear isometry equivalence. -/
+noncomputable def cayleyEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    E ≃ₗᵢ[ℂ] E :=
+  LinearIsometryEquiv.ofSurjective (cayleyIsometry hsa hcl) (cayley_surjective hsa hcl)
+
+@[simp] theorem cayleyEquiv_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    cayleyEquiv hsa hcl y = cayley hsa hcl y := by
+  simp [cayleyEquiv]
+  rfl
+
+/-- **`U` as a unitary element of `E →L[ℂ] E`.**
+
+The handover point: the continuous functional calculus applies to this. -/
+noncomputable def cayleyUnitary (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    unitary (E →L[ℂ] E) :=
+  Unitary.linearIsometryEquiv.symm (cayleyEquiv hsa hcl)
+
+/-- Being unitary, it is normal — which is the hypothesis the `ℂ`-valued
+continuous functional calculus actually asks for. -/
+theorem cayleyUnitary_isStarNormal (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    IsStarNormal ((cayleyUnitary hsa hcl : E →L[ℂ] E)) := by
+  refine ⟨?_⟩
+  show star (cayleyUnitary hsa hcl : E →L[ℂ] E) * _ = _ * star _
+  rw [(cayleyUnitary hsa hcl).2.1, (cayleyUnitary hsa hcl).2.2]
+
+/-- **`1` is not an eigenvalue of `U`.**
+
+`U y = y` forces `(A - i)x = (A + i)x`, hence `2i·x = 0`.  This is exactly the
+condition under which the inverse transform `A = i(1 + U)(1 - U)⁻¹` is defined,
+so it is the next thing the pullback will consume. -/
+theorem cayley_eq_self_imp_zero (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {y : E} (hfix : cayley hsa hcl y = y) : y = 0 := by
+  obtain ⟨x, hx⟩ := (bijective_addI_of_isSelfAdjoint hsa hcl).2 y
+  have hy : A x + Complex.I • (x : E) = y := hx
+  have hUy : A x - Complex.I • (x : E) = y := by
+    rw [← cayley_addIMap hsa hcl x, hy]; exact hfix
+  have h : A x + Complex.I • (x : E) = A x - Complex.I • (x : E) := hy.trans hUy.symm
+  have hsum : Complex.I • (x : E) + Complex.I • (x : E) = 0 := by
+    have hv : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E)) = 0 := by
+      rw [h, sub_self]
+    have hab : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E))
+        = Complex.I • (x : E) + Complex.I • (x : E) := by abel
+    rw [← hab]; exact hv
+  have hzero : (2 : ℂ) • (Complex.I • (x : E)) = 0 := by
+    rw [two_smul]; exact hsum
+  have hIx : Complex.I • (x : E) = 0 :=
+    (smul_eq_zero.mp hzero).resolve_left two_ne_zero
+  have hx0 : (x : E) = 0 :=
+    (smul_eq_zero.mp hIx).resolve_left Complex.I_ne_zero
+  have hxz : x = 0 := Subtype.ext (by simpa using hx0)
+  rw [← hy, hxz]
+  simp
+
+#print axioms cayleyEquiv_apply
+#print axioms cayleyUnitary_isStarNormal
+#print axioms cayley_eq_self_imp_zero
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
