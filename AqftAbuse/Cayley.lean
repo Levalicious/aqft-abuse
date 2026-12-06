@@ -32,6 +32,10 @@ applies to any symmetric operator on any domain.
 -/
 
 import Mathlib.Analysis.InnerProductSpace.LinearPMap
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Commute
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Instances
+import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
 
 namespace Cayley
 
@@ -1001,6 +1005,108 @@ theorem sub_cayley_surjective_iff (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
 #print axioms exists_sub_cayley_eq
 #print axioms range_sub_cayley
 #print axioms sub_cayley_surjective_iff
+
+/-! ### The bounded functional calculus, and that it commutes with `A`
+
+`cfc` applies to `cayleyUnitary` directly, so the *definition* is immediate.
+The content is the relation to `A`, and it is exactly the operational form of
+the spectral theorem:
+
+  **every `cfc g U` preserves `A.domain` and commutes with `A` there.**
+
+The proof needs only three things already in hand.  `Commute.cfc` gives
+`Commute (cfc g U) U` — its second hypothesis, `Commute (star U) U`, is
+`IsStarNormal`, which `cayleyUnitary_isStarNormal` supplies.  Then
+`range_sub_cayley` writes any `v ∈ A.domain` as `y - U y`, and pushing `T`
+through gives `T v = T y - U (T y)`, again of that form.  Finally
+`apply_sub_cayley` evaluates `A` on both, and the two sides agree because `T`
+commutes with `U` and is linear.
+
+No continuity side condition appears, because `g` is never required to be a
+pullback of anything — the theorem holds for *every* `g`.  Constructing `g`
+from an `f` on `ℝ` is the step that needs the limit at `z = 1`, and it is still
+not done. -/
+
+attribute [local instance] IsStarNormal.instContinuousFunctionalCalculus
+
+/-- The bounded functional calculus of `A`, as `cfc` of its Cayley unitary. -/
+noncomputable def fcalc (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ) :
+    E →L[ℂ] E :=
+  haveI := cayleyUnitary_isStarNormal hsa hcl
+  cfc g (cayleyUnitary hsa hcl : E →L[ℂ] E)
+
+/-- `cfc g U` commutes with `U`. -/
+theorem fcalc_commute_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ) :
+    Commute (fcalc hsa hcl g) (cayleyUnitary hsa hcl : E →L[ℂ] E) := by
+  haveI := cayleyUnitary_isStarNormal hsa hcl
+  exact Commute.cfc (Commute.refl _)
+    (cayleyUnitary_isStarNormal hsa hcl).star_comm_self g
+
+/-- Pointwise form of that commutation. -/
+theorem fcalc_cayley_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    (y : E) :
+    fcalc hsa hcl g ((cayleyUnitary hsa hcl : E →L[ℂ] E) y)
+      = (cayleyUnitary hsa hcl : E →L[ℂ] E) (fcalc hsa hcl g y) := by
+  have h : (cayleyUnitary hsa hcl : E →L[ℂ] E) * (fcalc hsa hcl g)
+      = (fcalc hsa hcl g) * (cayleyUnitary hsa hcl : E →L[ℂ] E) :=
+    (fcalc_commute_cayley hsa hcl g).symm
+  have hy := congrArg (fun S : E →L[ℂ] E => S y) h
+  simpa using hy.symm
+
+/-- `U` as a continuous linear map agrees with `cayley`. -/
+@[simp] theorem cayleyUnitary_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    (cayleyUnitary hsa hcl : E →L[ℂ] E) y = cayley hsa hcl y := by
+  simp [cayleyUnitary, cayleyEquiv]
+  rfl
+
+/-- **The calculus preserves the domain.** -/
+theorem fcalc_mem_domain (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    {v : E} (hv : v ∈ A.domain) : fcalc hsa hcl g v ∈ A.domain := by
+  obtain ⟨y, hy⟩ := exists_sub_cayley_eq hsa hcl hv
+  have hTv : fcalc hsa hcl g v
+      = fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← hy, map_sub]
+    congr 1
+    rw [← cayleyUnitary_apply hsa hcl, ← cayleyUnitary_apply hsa hcl]
+    exact fcalc_cayley_apply hsa hcl g y
+  rw [hTv]
+  exact sub_cayley_mem_domain hsa hcl _
+
+/-- **The calculus commutes with `A` on the domain.**
+
+The operational content of the spectral theorem: for every `g`, `cfc g U` maps
+`A.domain` into itself and `A ∘ cfc g U = cfc g U ∘ A` there. -/
+theorem fcalc_commute_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    {v : E} (hv : v ∈ A.domain) :
+    A ⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩
+      = fcalc hsa hcl g (A ⟨v, hv⟩) := by
+  obtain ⟨y, hy⟩ := exists_sub_cayley_eq hsa hcl hv
+  have hcomm : fcalc hsa hcl g (cayley hsa hcl y)
+      = cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← cayleyUnitary_apply hsa hcl, ← cayleyUnitary_apply hsa hcl]
+    exact fcalc_cayley_apply hsa hcl g y
+  have hTv : fcalc hsa hcl g v
+      = fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← hy, map_sub, hcomm]
+  have hleft : A ⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩
+      = Complex.I • (fcalc hsa hcl g y + cayley hsa hcl (fcalc hsa hcl g y)) := by
+    have hsubst : (⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩ : A.domain)
+        = ⟨fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y),
+            sub_cayley_mem_domain hsa hcl _⟩ := Subtype.ext hTv
+    rw [hsubst]
+    exact apply_sub_cayley hsa hcl _
+  have hright : A ⟨v, hv⟩ = Complex.I • (y + cayley hsa hcl y) := by
+    have hsubst : (⟨v, hv⟩ : A.domain)
+        = ⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩ :=
+      Subtype.ext hy.symm
+    rw [hsubst]
+    exact apply_sub_cayley hsa hcl y
+  rw [hleft, hright, map_smul, map_add, hcomm]
+
+#print axioms fcalc_commute_cayley
+#print axioms cayleyUnitary_apply
+#print axioms fcalc_mem_domain
+#print axioms fcalc_commute_apply
 
 end Closed
 
