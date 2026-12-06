@@ -239,6 +239,81 @@ theorem eq_zero_of_orthogonal_range (hsa : PMapSelfAdjointAt A) (h : PMapSymmetr
 #print axioms formalAdjoint_of_orthogonal
 #print axioms eq_zero_of_orthogonal_range
 
+/-! ## Toward closed range: the Cauchy transfer
+
+`ran(A + i) = E` needs *dense* (done above) and *closed*.  The closed half runs:
+if `(A + i)xₙ → y` then `xₙ` is Cauchy because `A + i` is bounded below, so
+`xₙ → x` by completeness, and `A xₙ → y - i x` as well; closedness of `A` then
+puts `x` in the domain with `(A + i)x = y`.
+
+Two of those steps are the estimate and are proved here — `A + i` dominates
+*both* `‖x‖` and `‖A x‖`, so a Cauchy image sequence forces `xₙ` **and** `A xₙ`
+Cauchy.  That is the engine; the assembly needs `E` complete and `A.IsClosed`
+and is not done.
+
+The target to aim at is `mathlib4` PR #29624's shape,
+`Function.Bijective (z • LinearMap.id +ᵥ -A)` — i.e. `i ∈ A.resolventSet`.
+That PR supplies `inverseLM` and the resolvent identities *given* bijectivity,
+so phrasing the conclusion its way means the inverse comes for free when it
+lands.  Notably its author built the scaffolding and stopped at exactly this
+step too. -/
+
+/-- `A + i` also dominates `‖A x‖`, not only `‖x‖`. -/
+theorem norm_apply_le_norm_add_I (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x‖ ≤ ‖A x + Complex.I • (x : E)‖ := by
+  have hsq := pmap_norm_add_I_sq h x
+  nlinarith [norm_nonneg (A x), norm_nonneg ((x : E)),
+    norm_nonneg (A x + Complex.I • (x : E))]
+
+/-- The difference of two `(A + i)` values, rearranged. -/
+theorem add_I_sub (x y : A.domain) :
+    A (x - y) + Complex.I • ((x - y : A.domain) : E)
+      = (A x + Complex.I • (x : E)) - (A y + Complex.I • (y : E)) := by
+  rw [A.map_sub, Submodule.coe_sub, smul_sub]
+  abel
+
+/-- **The distance on the domain is dominated by the distance on the image.** -/
+theorem dist_le_dist_add_I (h : PMapSymmetric A) (x y : A.domain) :
+    dist ((x : E)) ((y : E))
+      ≤ dist (A x + Complex.I • (x : E)) (A y + Complex.I • (y : E)) := by
+  rw [dist_eq_norm, dist_eq_norm, ← Submodule.coe_sub, ← add_I_sub x y]
+  exact pmap_norm_le_norm_add_I h (x - y)
+
+/-- And likewise for the `A`-values. -/
+theorem dist_apply_le_dist_add_I (h : PMapSymmetric A) (x y : A.domain) :
+    dist (A x) (A y)
+      ≤ dist (A x + Complex.I • (x : E)) (A y + Complex.I • (y : E)) := by
+  rw [dist_eq_norm, dist_eq_norm, ← A.map_sub, ← add_I_sub x y]
+  exact norm_apply_le_norm_add_I h (x - y)
+
+/-- **Cauchy transfer, on the domain.**  If the images are Cauchy so are the
+points — this is where boundedness below becomes a topological statement. -/
+theorem cauchySeq_of_cauchySeq_add_I (h : PMapSymmetric A) {x : ℕ → A.domain}
+    (hc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E))) :
+    CauchySeq fun n => ((x n : E)) := by
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc ε hε
+  exact ⟨N, fun m hm n hn => lt_of_le_of_lt (dist_le_dist_add_I h (x m) (x n)) (hN m hm n hn)⟩
+
+/-- **Cauchy transfer, on the values.**  The same bound gives `A xₙ` Cauchy,
+which is the other half of what closedness of `A` consumes. -/
+theorem cauchySeq_apply_of_cauchySeq_add_I (h : PMapSymmetric A) {x : ℕ → A.domain}
+    (hc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E))) :
+    CauchySeq fun n => A (x n) := by
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc ε hε
+  exact ⟨N, fun m hm n hn =>
+    lt_of_le_of_lt (dist_apply_le_dist_add_I h (x m) (x n)) (hN m hm n hn)⟩
+
+#print axioms norm_apply_le_norm_add_I
+#print axioms add_I_sub
+#print axioms dist_le_dist_add_I
+#print axioms dist_apply_le_dist_add_I
+#print axioms cauchySeq_of_cauchySeq_add_I
+#print axioms cauchySeq_apply_of_cauchySeq_add_I
+
 #print axioms pmapSymmetric_toSymmetric
 #print axioms pmap_norm_add_I_sq
 #print axioms add_I_injective
