@@ -646,6 +646,163 @@ theorem cayley_injective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
 #print axioms norm_cayley
 #print axioms cayley_injective
 
+/-! ### Migration to general `z`, and unitarity
+
+Everything from the Cauchy transfer through bijectivity, restated at any `z`
+with `Im z ≠ 0`.  Two simplifications fall out of doing it generally rather
+than twice:
+
+* the `A`-side Cauchy sequence needs no second estimate — `A x = (A - z)x + z·x`
+  is a sum of two Cauchy sequences;
+* the orthogonality step lands on `A y = z̄·y`, so it is the bound **at `z̄`**
+  that finishes it.  At `z = ∓i` that is why the two signs kept appearing
+  together.
+
+Surjectivity at `z = i` is exactly what the Cayley transform was missing, so
+`U` becomes unitary. -/
+
+/-- `A - z` as a linear map on the domain. -/
+noncomputable def subZMap (A : E →ₗ.[ℂ] E) (z : ℂ) : A.domain →ₗ[ℂ] E :=
+  A.toFun - z • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem subZMap_apply (z : ℂ) (x : A.domain) :
+    subZMap A z x = A x - z • (x : E) := rfl
+
+/-- Its range, as a submodule. -/
+noncomputable def rangeSubZ (A : E →ₗ.[ℂ] E) (z : ℂ) : Submodule ℂ E :=
+  LinearMap.range (subZMap A z)
+
+omit [CompleteSpace E] in
+/-- **Cauchy transfer at general `z`.** -/
+theorem cauchySeq_of_cauchySeq_subZ (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0)
+    {x : ℕ → A.domain} (hc : CauchySeq fun n => subZMap A z (x n)) :
+    CauchySeq fun n => ((x n : E)) := by
+  have hcpos : 0 < |z.im| := abs_pos.mpr hz
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc (ε * |z.im|) (by positivity)
+  refine ⟨N, fun m hm n hn => ?_⟩
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) z (x m - x n)
+  have hthis := hN m hm n hn
+  rw [dist_eq_norm, ← map_sub] at hthis
+  rw [dist_eq_norm, ← Submodule.coe_sub]
+  simp only [subZMap_apply] at hb hthis
+  nlinarith [hb, hthis, hcpos]
+
+omit [CompleteSpace E] in
+/-- And on the values — no second estimate, since `A x = (A - z)x + z·x`. -/
+theorem cauchySeq_apply_of_cauchySeq_subZ (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0)
+    {x : ℕ → A.domain} (hc : CauchySeq fun n => subZMap A z (x n)) :
+    CauchySeq fun n => A (x n) := by
+  have hxc := cauchySeq_of_cauchySeq_subZ h hz hc
+  have hsplit : (fun n => A (x n))
+      = fun n => subZMap A z (x n) + z • ((x n : E)) := by
+    funext n; simp
+  rw [hsplit]
+  exact hc.add ((uniformContinuous_const_smul z).comp_cauchySeq hxc)
+
+/-- **The range of `A - z` is closed.** -/
+theorem isClosed_rangeSubZ (h : PMapSymmetric A) (hcl : A.IsClosed) {z : ℂ}
+    (hz : z.im ≠ 0) : IsClosed ((rangeSubZ A z : Submodule ℂ E) : Set E) := by
+  have hcl' : _root_.IsClosed (A.graph : Set (E × E)) := hcl
+  rw [rangeSubZ, LinearMap.coe_range]
+  refine IsSeqClosed.isClosed ?_
+  intro y p hmem hp
+  choose x hx using hmem
+  have hfe : (fun n => subZMap A z (x n)) = y := funext hx
+  have hgc : CauchySeq fun n => subZMap A z (x n) := by rw [hfe]; exact hp.cauchySeq
+  obtain ⟨x₀, hx₀⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_cauchySeq_subZ h hz hgc)
+  obtain ⟨v, hv⟩ := cauchySeq_tendsto_of_complete
+    (cauchySeq_apply_of_cauchySeq_subZ h hz hgc)
+  have hin : (x₀, v) ∈ (A.graph : Set (E × E)) :=
+    hcl'.mem_of_tendsto (hx₀.prodMk_nhds hv)
+      (Filter.Eventually.of_forall fun n => A.mem_graph (x n))
+  obtain ⟨x₀', hcoe, hval⟩ := (A.mem_graph_iff).mp hin
+  refine ⟨x₀', ?_⟩
+  have hsum : Filter.Tendsto (fun n => subZMap A z (x n)) Filter.atTop
+      (nhds (v - z • x₀)) := by simpa using hv.sub (hx₀.const_smul z)
+  rw [hfe] at hsum
+  rw [subZMap_apply, hval, hcoe]
+  exact tendsto_nhds_unique hsum hp
+
+omit [CompleteSpace E] in
+/-- **Trivial orthogonal complement at general `z`.**
+
+The formal adjoint value is `z̄·y`, so it is the bound at `z̄` that closes it —
+which is why the two signs always travelled together. -/
+theorem eq_zero_of_orthogonal_rangeSubZ (hsa : PMapSelfAdjointAt A)
+    (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0) {y : E}
+    (hy : ∀ x : A.domain, ⟪y, A x - z • (x : E)⟫ = 0) : y = 0 := by
+  have hw : ∀ x : A.domain, ⟪(starRingEnd ℂ z) • y, (x : E)⟫ = ⟪y, A x⟫ := by
+    intro x
+    have hx := hy x
+    rw [inner_sub_right, inner_smul_right] at hx
+    rw [inner_smul_left, starRingEnd_self_apply]
+    linear_combination -hx
+  obtain ⟨hmem, hval⟩ := hsa y ((starRingEnd ℂ z) • y) hw
+  have hzero : A (⟨y, hmem⟩ : A.domain)
+      - (starRingEnd ℂ z) • ((⟨y, hmem⟩ : A.domain) : E) = 0 := by
+    rw [hval]; simp
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) (starRingEnd ℂ z)
+    (⟨y, hmem⟩ : A.domain)
+  rw [hzero, norm_zero] at hb
+  have hcpos : 0 < |(starRingEnd ℂ z).im| := by
+    simp only [Complex.conj_im, abs_neg]
+    exact abs_pos.mpr hz
+  have hle : ‖y‖ ≤ 0 := by nlinarith [norm_nonneg y]
+  simpa using norm_le_zero_iff.mp hle
+
+/-- **`A - z` is bijective for non-real `z`.** -/
+theorem bijective_subZ (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) {z : ℂ} (hz : z.im ≠ 0) :
+    Function.Bijective (subZMap A z) := by
+  have hclosed := isClosed_rangeSubZ h hcl hz
+  have : CompleteSpace (rangeSubZ A z) := hclosed.completeSpace_coe
+  have hperp : (rangeSubZ A z)ᗮ = ⊥ := by
+    rw [Submodule.eq_bot_iff]
+    intro w hw
+    refine eq_zero_of_orthogonal_rangeSubZ hsa h hz fun x => ?_
+    simpa using (Submodule.mem_orthogonal' _ _).mp hw _ ⟨x, rfl⟩
+  have htop : rangeSubZ A z = ⊤ := Submodule.orthogonal_eq_bot_iff.mp hperp
+  constructor
+  · intro a b hab
+    have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) z (a - b)
+    have hz0 : subZMap A z (a - b) = 0 := by rw [map_sub, hab, sub_self]
+    simp only [subZMap_apply] at hb hz0
+    rw [hz0, norm_zero] at hb
+    have hcpos : 0 < |z.im| := abs_pos.mpr hz
+    have hle : ‖((a - b : A.domain) : E)‖ ≤ 0 := by
+      nlinarith [norm_nonneg (((a - b : A.domain) : E))]
+    rw [Submodule.coe_sub] at hle
+    exact Subtype.ext (sub_eq_zero.mp (norm_le_zero_iff.mp hle))
+  · intro w
+    have hm : w ∈ rangeSubZ A z := htop ▸ Submodule.mem_top
+    exact hm
+
+/-- **The Cayley transform is surjective**, from bijectivity at `z = i`. -/
+theorem cayley_surjective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Surjective (cayley hsa hcl) := by
+  intro w
+  obtain ⟨x, hx⟩ := (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl (z := Complex.I) (by simp)).2 w
+  refine ⟨A x + Complex.I • (x : E), ?_⟩
+  rw [cayley_addIMap hsa hcl x]
+  simpa using hx
+
+/-- **`U` is unitary**: an isometric bijection of `E`. -/
+theorem cayley_bijective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Bijective (cayley hsa hcl) :=
+  ⟨cayley_injective hsa hcl, cayley_surjective hsa hcl⟩
+
+#print axioms subZMap_apply
+#print axioms cauchySeq_of_cauchySeq_subZ
+#print axioms isClosed_rangeSubZ
+#print axioms eq_zero_of_orthogonal_rangeSubZ
+#print axioms bijective_subZ
+#print axioms cayley_surjective
+#print axioms cayley_bijective
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
