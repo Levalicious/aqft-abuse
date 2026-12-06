@@ -29,6 +29,7 @@ spaces here would add hypotheses the theorems never use.
 
 import Mathlib.Logic.Function.Basic
 import Mathlib.Logic.Equiv.Basic
+import Mathlib.Data.Real.Basic
 
 namespace AqftAbuse
 
@@ -151,6 +152,99 @@ theorem circ_compl_self (w : W) : N.toCGMA.circ w (N.compl w) = w :=
 
 end CGMAWithCommutant
 
+/-! ## The flow condition, and the induced `ℝ`-action
+
+CGMA constrains the modular *involutions*.  BDFS separately consider the
+analogous condition on the modular *groups*, and these are genuinely different
+demands.  Their tensor-product example has
+
+  `Ĵ_{W_R} = Θ_R ⊗ Θ_R`,  `Δ̂^{it}_{W_R} = U(λ_R(t)) ⊗ U(λ_R(-t))`
+
+with opposite boost parameters in the two factors, and the computation lands on
+`𝒜(λ_R(t)𝒪) ⊗ ℬ(λ_R(-t)𝒪) ≠ 𝒜̂(λ_R(t)𝒪)`: "Hence `Δ̂^{it}_{W_R}` does not
+satisfy modular covariance."  The `J`-condition survives where the
+`Δ`-condition fails, which is why `CGMA` above carries no flow field.
+
+Modular covariance itself is
+
+  `Δ_{W₀}^{it} ℜ(W) Δ_{W₀}^{-it} = ℜ(λ(t) W)`
+
+with `λ(t)` the boost subgroup leaving `W₀` invariant — *given* geometrically.
+BDFS's result is that this is a **conclusion**, not an axiom: if the modular
+groups' adjoint action merely leaves the family invariant, covariance follows.
+
+So the honest formalisable core is the hypothesis, not the conclusion.  Below,
+flow stability induces an `ℝ`-action on the index set, exactly as `stable`
+induced `∘`.  What is *not* proved — and cannot be here — is that those
+bijections are boosts; that needs `ℝ⁴` and a spectrum condition.  The `2π` in
+`Δ^{it} V(ℓ) Δ^{-it} = V(e^{-2πt} ℓ)` needs the translations `V(ℓ)` as well,
+and is a theorem of theirs rather than a convention. -/
+
+/-- A CGMA net whose modular *groups* also leave the family invariant. -/
+structure CGMAWithFlow (W : Type*) (S : Type*) extends CGMA W S where
+  /-- Adjoint action of `Δ_w^{it}`: `flow t w x = Δ_w^{it} x Δ_w^{-it}`. -/
+  flow : ℝ → W → S → S
+  /-- The flow is trivial at `t = 0`. -/
+  flow_zero : ∀ w x, flow 0 w x = x
+  /-- One-parameter group law. -/
+  flow_add : ∀ s t w x, flow s w (flow t w x) = flow (s + t) w x
+  /-- **Flow stability**: the family is invariant under every modular group. -/
+  flow_stable : ∀ t w₁ w₂, ∃ w₃, flow t w₁ (alg w₂) = alg w₃
+
+namespace CGMAWithFlow
+
+variable {W S : Type*} (N : CGMAWithFlow W S)
+
+/-- The index-set action induced by the flow, as `circ` was induced by `conj`. -/
+noncomputable def act (t : ℝ) (w₁ w₂ : W) : W := (N.flow_stable t w₁ w₂).choose
+
+theorem flow_alg (t : ℝ) (w₁ w₂ : W) :
+    N.flow t w₁ (N.toCGMA.alg w₂) = N.toCGMA.alg (N.act t w₁ w₂) :=
+  (N.flow_stable t w₁ w₂).choose_spec
+
+/-- The action is pinned down, again by injectivity. -/
+theorem act_eq_of_flow {t : ℝ} {w₁ w₂ w₃ : W}
+    (h : N.flow t w₁ (N.toCGMA.alg w₂) = N.toCGMA.alg w₃) : N.act t w₁ w₂ = w₃ :=
+  N.toCGMA.alg_inj (by rw [← N.flow_alg, h])
+
+@[simp] theorem act_zero (w₁ w₂ : W) : N.act 0 w₁ w₂ = w₂ :=
+  N.act_eq_of_flow (N.flow_zero w₁ (N.toCGMA.alg w₂))
+
+/-- **The induced map is an `ℝ`-action on the index set.** -/
+theorem act_add (s t : ℝ) (w₁ w₂ : W) :
+    N.act s w₁ (N.act t w₁ w₂) = N.act (s + t) w₁ w₂ := by
+  refine N.act_eq_of_flow ?_
+  rw [← N.flow_alg, ← N.flow_alg, N.flow_add]
+
+/-- Each region and each time give a permutation of the index set, with the
+inverse supplied by running the flow backwards. -/
+noncomputable def flowPerm (t : ℝ) (w : W) : Equiv.Perm W where
+  toFun := N.act t w
+  invFun := N.act (-t) w
+  left_inv := fun x => by rw [N.act_add]; simp
+  right_inv := fun x => by rw [N.act_add]; simp
+
+@[simp] theorem flowPerm_apply (t : ℝ) (w x : W) : N.flowPerm t w x = N.act t w x := rfl
+
+@[simp] theorem flowPerm_symm_apply (t : ℝ) (w x : W) :
+    (N.flowPerm t w).symm x = N.act (-t) w x := rfl
+
+theorem act_bijective (t : ℝ) (w : W) : Function.Bijective (N.act t w) :=
+  (N.flowPerm t w).bijective
+
+/-- `t ↦ flowPerm t w` is a one-parameter group of permutations: the net-level
+statement of `modFlow_add`. -/
+theorem flowPerm_add (s t : ℝ) (w : W) :
+    (N.flowPerm s w).trans (N.flowPerm t w) = N.flowPerm (t + s) w := by
+  ext x
+  simp only [Equiv.trans_apply, flowPerm_apply]
+  rw [N.act_add]
+
+@[simp] theorem flowPerm_zero (w : W) : N.flowPerm 0 w = Equiv.refl W := by
+  ext x; simp
+
+end CGMAWithFlow
+
 #print axioms CGMA.conj_alg
 #print axioms CGMA.circ_eq_of_conj
 #print axioms CGMA.circ_circ
@@ -159,5 +253,11 @@ end CGMAWithCommutant
 #print axioms CGMAWithCommutant.alg_circ_self
 #print axioms CGMAWithCommutant.alg_compl
 #print axioms CGMAWithCommutant.circ_compl_self
+#print axioms CGMAWithFlow.flow_alg
+#print axioms CGMAWithFlow.act_zero
+#print axioms CGMAWithFlow.act_add
+#print axioms CGMAWithFlow.act_bijective
+#print axioms CGMAWithFlow.flowPerm_add
+#print axioms CGMAWithFlow.flowPerm_zero
 
 end AqftAbuse
