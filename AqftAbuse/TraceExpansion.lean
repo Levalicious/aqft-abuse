@@ -31,13 +31,13 @@ theorem diag_mul_mul_diag_apply (a b : n → 𝕜) (M : Matrix n n 𝕜) (j k : 
 /-- **The bridge identity.**  Conjugating a diagonal by `M` and pairing with
 another diagonal produces the overlap-weighted double sum. -/
 theorem trace_diag_mul_conj (a b : n → 𝕜) (M : Matrix n n 𝕜) :
-    trace (diagonal a * M * diagonal b * Mᴴ) =
+    trace (diagonal a * M * diagonal b * star M) =
       ∑ j, ∑ k, a j * b k * (M j k * star (M j k)) := by
   rw [Matrix.trace]
   refine Finset.sum_congr rfl fun j _ => ?_
   rw [Matrix.diag_apply, Matrix.mul_apply]
   refine Finset.sum_congr rfl fun k _ => ?_
-  rw [diag_mul_mul_diag_apply, Matrix.conjTranspose_apply]
+  rw [diag_mul_mul_diag_apply, Matrix.star_apply]
   ring
 
 omit [Fintype n] [DecidableEq n] in
@@ -50,7 +50,7 @@ theorem mul_star_eq_overlap (M : Matrix n n 𝕜) (j k : n) :
 
 /-- The same identity with the weights exposed as real overlaps. -/
 theorem trace_diag_mul_conj_real (a b : n → ℝ) (M : Matrix n n 𝕜) :
-    trace (diagonal (fun i => (a i : 𝕜)) * M * diagonal (fun i => (b i : 𝕜)) * Mᴴ) =
+    trace (diagonal (fun i => (a i : 𝕜)) * M * diagonal (fun i => (b i : 𝕜)) * star M) =
       ((∑ j, ∑ k, a j * b k * overlap M j k : ℝ) : 𝕜) := by
   rw [trace_diag_mul_conj]
   push_cast
