@@ -960,8 +960,8 @@ in the spectrum of `U`, and a function pulled back along `z ↦ i(1+z)/(1-z)`
 must extend continuously there to be fed to `cfc`.
 
 Which pins down the calculus available for free: `f(A) := g(U)` with
-`g = f ∘ (inverse Cayley)` works for continuous `f` admitting a limit at
-infinity — the **bounded** calculus.  `f = id` recovers `A` itself and fails,
+`g = f ∘ (inverse Cayley)` requires `f` to have the SAME limit at `+∞` and
+`-∞` — see the resolvent section below, which corrects this.  `f = id` recovers `A` itself and fails,
 correctly, since `A` is unbounded.  Nothing here fakes the unbounded calculus;
 the boundary is where the mathematics puts it. -/
 
@@ -1107,6 +1107,86 @@ theorem fcalc_commute_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ 
 #print axioms cayleyUnitary_apply
 #print axioms fcalc_mem_domain
 #print axioms fcalc_commute_apply
+
+/-! ### The resolvent: what the calculus actually delivers
+
+I claimed earlier that the pullback works for "continuous `f` with a limit at
+infinity".  That is **wrong**, and the computation says why.  On the circle,
+`z = e^{iθ}` gives
+
+  `i(1+z)/(1-z) = -sin θ/(1 - cos θ) = -cot(θ/2)`
+
+which is real — that is why `A` is self-adjoint — and runs to `-∞` as `θ → 0⁺`
+but `+∞` as `θ → 0⁻`.  Approaching `z = 1` from the two sides of the circle
+reaches the two *ends* of `ℝ`.  So `g = f ∘ (inverse Cayley)` is continuous at
+`1` only if
+
+  `lim_{x→+∞} f(x) = lim_{x→-∞} f(x)`
+
+— the **same** limit, i.e. `f` extends to the *one-point* compactification.
+Two different limits fails.
+
+The consequence I should have drawn immediately: `e^{itx}` has **no** limit at
+either end, so `e^{itA}` is **not** in the image of this pullback, and Stone's
+theorem is *not* reachable from the continuous calculus.  The classical route
+goes through a spectral *measure* and bounded *Borel* functions — so
+projection-valued measures return, not as the foundation (which the Cayley
+route genuinely avoided) but as the continuous-to-Borel extension.
+
+What *is* reachable, and is what the spectrum condition is phrased in terms of,
+is the **resolvent**: `(x - w)⁻¹ → 0` at both ends, so it extends by `0` at
+`z = 1`.  `resolventSubZ` below is that operator, built directly from
+`bijective_subZ` with no functional calculus at all — which is the honest way
+to get it, since it needs no continuity argument. -/
+
+/-- **The resolvent `(A - z)⁻¹` for non-real `z`**, as a linear equivalence.
+
+Built from `bijective_subZ` directly.  No functional calculus and no
+continuity side condition: `A - z` is bijective, so it simply inverts. -/
+noncomputable def resolventEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : A.domain ≃ₗ[ℂ] E :=
+  LinearEquiv.ofBijective (subZMap A z)
+    (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+      (pmapSymmetric_of_isSelfAdjoint hsa) hcl hz)
+
+/-- `(A - z)⁻¹ : E → A.domain`. -/
+noncomputable def resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : E →ₗ[ℂ] A.domain :=
+  (resolventEquiv hsa hcl hz).symm.toLinearMap
+
+@[simp] theorem subZMap_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    subZMap A z (resolvent hsa hcl hz y) = y :=
+  (resolventEquiv hsa hcl hz).apply_symm_apply y
+
+@[simp] theorem resolvent_subZMap (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (x : A.domain) :
+    resolvent hsa hcl hz (subZMap A z x) = x :=
+  (resolventEquiv hsa hcl hz).symm_apply_apply x
+
+/-- **The defining identity**: `(A - z)(A - z)⁻¹ y = y`. -/
+theorem apply_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    A (resolvent hsa hcl hz y) - z • ((resolvent hsa hcl hz y : A.domain) : E) = y := by
+  have h := subZMap_resolvent hsa hcl hz y
+  rwa [subZMap_apply] at h
+
+/-- **The resolvent is a contraction**, with the expected bound
+`‖(A - z)⁻¹‖ ≤ 1/|Im z|`.
+
+Immediate from `abs_im_mul_norm_le`, and it is the estimate the spectrum
+condition is stated with. -/
+theorem norm_resolvent_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    |z.im| * ‖((resolvent hsa hcl hz y : A.domain) : E)‖ ≤ ‖y‖ := by
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric
+    (pmapSymmetric_of_isSelfAdjoint hsa)) z (resolvent hsa hcl hz y)
+  rwa [apply_resolvent hsa hcl hz y] at hb
+
+#print axioms subZMap_resolvent
+#print axioms resolvent_subZMap
+#print axioms apply_resolvent
+#print axioms norm_resolvent_le
 
 end Closed
 
