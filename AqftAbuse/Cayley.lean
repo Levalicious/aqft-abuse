@@ -1188,6 +1188,103 @@ theorem norm_resolvent_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
 #print axioms apply_resolvent
 #print axioms norm_resolvent_le
 
+/-! ### Toward Stone: the resolvent as a bounded operator, and contractions
+
+`cfc` cannot produce `e^{itA}` — the pullback of `e^{itx}` oscillates at
+`z = 1`.  So Stone goes the other way, through
+
+  `e^{itA} = lim_{n→∞} (I - i(t/n)A)^{-n}`
+
+which uses **only the resolvent**.  Each factor is built here and shown to be a
+contraction, which is what makes the limit converge.
+
+The algebra: `I - isA = -is(A + i/s) = -is(A - z)` with `z = i·(-1/s)`, so
+
+  `(I - isA)^{-1} = (i/s)(A - z)^{-1}`
+
+and `|Im z| = 1/|s|`, so `norm_resolvent_le` gives `‖(A-z)^{-1}y‖ ≤ |s|‖y‖` and
+the `1/|s|` prefactor cancels it exactly.  `‖(I - isA)^{-1}‖ ≤ 1`. -/
+
+theorem im_I_mul_real (r : ℝ) : (Complex.I * (r : ℂ)).im = r := by simp
+
+/-- **The resolvent as a bounded operator**, with `‖(A - z)^{-1}‖ ≤ 1/|Im z|`. -/
+noncomputable def resolventCLM (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : E →L[ℂ] E :=
+  LinearMap.mkContinuous (A.domain.subtype.comp (resolvent hsa hcl hz)) |z.im|⁻¹
+    (by
+      intro y
+      have h := norm_resolvent_le hsa hcl hz y
+      have hpos : 0 < |z.im| := abs_pos.mpr hz
+      have hgoal : ‖((resolvent hsa hcl hz y : A.domain) : E)‖ ≤ |z.im|⁻¹ * ‖y‖ := by
+        rw [inv_mul_eq_div, le_div_iff₀ hpos]
+        linarith
+      exact hgoal)
+
+@[simp] theorem resolventCLM_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    resolventCLM hsa hcl hz y = ((resolvent hsa hcl hz y : A.domain) : E) := rfl
+
+theorem norm_resolventCLM_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    ‖resolventCLM hsa hcl hz y‖ ≤ |z.im|⁻¹ * ‖y‖ := by
+  rw [resolventCLM_apply]
+  have h := norm_resolvent_le hsa hcl hz y
+  have hpos : 0 < |z.im| := abs_pos.mpr hz
+  rw [inv_mul_eq_div, le_div_iff₀ hpos]
+  linarith
+
+/-- The point `z = i·(-1/s)`, whose resolvent builds `(I - isA)^{-1}`. -/
+theorem yosidaPoint_im_ne_zero {s : ℝ} (hs : s ≠ 0) :
+    (Complex.I * ((-s⁻¹ : ℝ) : ℂ)).im ≠ 0 := by
+  rw [im_I_mul_real]
+  simpa using hs
+
+/-- **`(I - isA)^{-1}`** for real `s ≠ 0`. -/
+noncomputable def yosidaFactor (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) : E →L[ℂ] E :=
+  (Complex.I / (s : ℂ)) • resolventCLM hsa hcl (yosidaPoint_im_ne_zero hs)
+
+/-- **It is a contraction.**
+
+The `1/|s|` from the scalar cancels the `|s|` from the resolvent bound exactly,
+so the norm is at most `1` — uniformly in `s`.  That uniformity is what makes
+`(I - i(t/n)A)^{-n}` stay bounded as `n → ∞`. -/
+theorem norm_yosidaFactor_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ‖yosidaFactor hsa hcl hs y‖ ≤ ‖y‖ := by
+  have hres := norm_resolventCLM_apply_le hsa hcl (yosidaPoint_im_ne_zero hs) y
+  rw [im_I_mul_real] at hres
+  have hsabs : |(-s⁻¹ : ℝ)| = |s|⁻¹ := by
+    rw [abs_neg, abs_inv]
+  rw [hsabs, inv_inv] at hres
+  have hscal : ‖(Complex.I / (s : ℂ))‖ = |s|⁻¹ := by
+    rw [norm_div, Complex.norm_I, Complex.norm_real, one_div, Real.norm_eq_abs]
+  calc ‖yosidaFactor hsa hcl hs y‖
+      = ‖(Complex.I / (s : ℂ))‖ * ‖resolventCLM hsa hcl (yosidaPoint_im_ne_zero hs) y‖ := by
+        rw [yosidaFactor, smul_apply, norm_smul]
+    _ ≤ |s|⁻¹ * (|s| * ‖y‖) := by
+        rw [hscal]
+        exact mul_le_mul_of_nonneg_left hres (by positivity)
+    _ = ‖y‖ := by
+        have hne : |s| ≠ 0 := abs_ne_zero.mpr hs
+        field_simp
+
+/-- **`(I - isA)` inverts it**: applied to `yosidaFactor y`, we recover `y`. -/
+theorem yosidaFactor_inverts (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ((Complex.I / (s : ℂ)) • (A (resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y)
+        - (Complex.I * ((-s⁻¹ : ℝ) : ℂ))
+          • ((resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y : A.domain) : E))) =
+      (Complex.I / (s : ℂ)) • y := by
+  rw [apply_resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y]
+
+#print axioms im_I_mul_real
+#print axioms resolventCLM_apply
+#print axioms norm_resolventCLM_apply_le
+#print axioms yosidaPoint_im_ne_zero
+#print axioms norm_yosidaFactor_apply_le
+#print axioms yosidaFactor_inverts
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
