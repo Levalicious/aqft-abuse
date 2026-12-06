@@ -367,6 +367,76 @@ theorem closure_union_eq_involutionGroup (h : N.ModularStability) :
 
 end CGMAWithFlow
 
+/-! ## The index set is an involutory rack, not a quandle
+
+I first guessed the induced operation made the index set "quandle-like, a
+symmetric space".  That is wrong, and wrong in an informative way.
+
+A quandle needs three things: `x ▷ (x ▷ y) = y` (here `circ_circ`), right
+invertibility (here `circ_left_bijective`), **self-distributivity**, and
+**idempotency** `x ▷ x = x`.
+
+*Idempotency fails.*  `alg_circ_self` already says `W ∘ W` carries the
+*commutant*, so `W ∘ W = W` would force `ℜ(W)' = ℜ(W)` — an algebra equal to
+its own commutant.  For a factor that means the trivial one.  So the failure of
+idempotency is exactly wedge duality, and it is not repairable.
+
+*Self-distributivity holds*, but not from the CGMA alone.  It needs the
+covariance of the modular involutions,
+
+  `J_{W₁ ∘ W₂} = J_{W₁} J_{W₂} J_{W₁}`
+
+which is Tomita–Takesaki plus the fact that `J` fixes `Ω` — a genuinely extra
+input, stated here as a predicate rather than smuggled in.
+
+Self-distributive + right invertible is a **rack**; with `circ_circ` it is an
+*involutory* rack.  Not a quandle.  The missing axiom is precisely the one the
+commutant obstructs. -/
+
+namespace CGMA
+
+variable {W S : Type*} (N : CGMA W S)
+
+/-- **Covariance of the modular involutions**: `J_{w₁ ∘ w₂} = J_{w₁} J_{w₂} J_{w₁}`.
+
+Not implied by the CGMA, which constrains only the family of algebras.  This is
+the modular involution of a conjugated algebra being the conjugated modular
+involution, which holds because `J` fixes the reference vector. -/
+def CovariantInvolutions : Prop :=
+  ∀ w₁ w₂ x, N.conj (N.circ w₁ w₂) x = N.conj w₁ (N.conj w₂ (N.conj w₁ x))
+
+/-- **Self-distributivity.**  Under covariance the index operation is
+self-distributive, so `(W, ∘)` is a rack.
+
+The whole proof is the two `J_{w₁}`s meeting in the middle and cancelling. -/
+theorem circ_self_distrib (h : N.CovariantInvolutions) (w₁ w₂ w₃ : W) :
+    N.circ (N.circ w₁ w₂) (N.circ w₁ w₃) = N.circ w₁ (N.circ w₂ w₃) := by
+  refine N.circ_eq_of_conj ?_
+  rw [h w₁ w₂ (N.alg (N.circ w₁ w₃)), ← N.conj_alg w₁ w₃,
+    N.conj_involutive w₁ (N.alg w₃), N.conj_alg w₂ w₃]
+  exact N.conj_alg w₁ (N.circ w₂ w₃)
+
+end CGMA
+
+namespace CGMAWithCommutant
+
+variable {W S : Type*} (N : CGMAWithCommutant W S)
+
+/-- **Idempotency holds exactly when an algebra is its own commutant.**
+
+So `(W, ∘)` is a rack but never a quandle for a nontrivial net: `W ∘ W = W`
+would force `ℜ(W)' = ℜ(W)`.  The missing quandle axiom is precisely what wedge
+duality obstructs. -/
+theorem circ_self_eq_iff (w : W) :
+    N.toCGMA.circ w w = w ↔ N.commutant (N.toCGMA.alg w) = N.toCGMA.alg w := by
+  constructor
+  · intro hw
+    rw [← N.alg_circ_self w, hw]
+  · intro hc
+    exact N.toCGMA.alg_inj (by rw [N.alg_circ_self w, hc])
+
+end CGMAWithCommutant
+
 #print axioms CGMA.conj_alg
 #print axioms CGMA.circ_eq_of_conj
 #print axioms CGMA.circ_circ
@@ -386,5 +456,7 @@ end CGMAWithFlow
 #print axioms CGMA.conjPerm_mem_involutionGroup
 #print axioms CGMAWithFlow.flowPermS_mem_closure
 #print axioms CGMAWithFlow.closure_union_eq_involutionGroup
+#print axioms CGMA.circ_self_distrib
+#print axioms CGMAWithCommutant.circ_self_eq_iff
 
 end AqftAbuse
