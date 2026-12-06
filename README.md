@@ -107,15 +107,13 @@ Still open within A: general `supp ρ ⊆ supp σ` without `σ` of full support.
 | `Modular.lean` | `Δ_{σ\|ρ} y = σ y ρ⁻¹`, `L`/`R` commute, `araki_expectation`, `araki_nonneg` |
 | `ModularSpectrum.lean` | `logRelModular`'s eigenvalue is the log of `Δ`'s |
 | `Tomita.lean` | `S_Ψ y = (Ψ†)⁻¹ y† Ψ`, its characterisation, `Δ = S†S` |
+| `RankOneSpan.lean` | the matrix units span; eigenvalues determine the operator |
 | `ModularFlow.lean` | group law, and the flow depends only on the reference |
 
 Still open within B:
 
 * **polar decomposition** `S = J Δ^{1/2}` — needs a matrix square root, so far
   avoided everywhere else by taking `Ψ` with `ΨΨ† = Ψ†Ψ = ρ` as a hypothesis;
-* **spanning** — the rank-one joint eigenvectors are not proved to span, so
-  `ModularSpectrum` shows the two superoperators agree on a family rather than
-  everywhere;
 * **complex powers** — `u`, `v` stand for `σ^{is}`, `ρ^{is}` but are free
   parameters, so the Unruh `2π` cannot yet be instantiated.
 

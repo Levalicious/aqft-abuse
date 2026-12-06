@@ -15,9 +15,9 @@ eigenvector by eigenvector.  `log (q / p) = log q - log p` is where the two
 meet, and it is the same `Real.log` identity that `row_split` already used on
 rung A.
 
-What is still *not* proved: that these rank-one matrices span, i.e. that the
-two superoperators are diagonalised simultaneously and not merely agree on a
-family of common eigenvectors.  That is a dimension count, recorded as open.
+That these rank-one matrices span — so that the two superoperators are
+diagonalised *simultaneously* rather than merely agreeing on a family of
+common eigenvectors — is settled in `RankOneSpan.lean`.
 -/
 
 import AqftAbuse.Modular
