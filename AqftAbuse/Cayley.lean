@@ -417,6 +417,64 @@ theorem bijective_addI (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
 #print axioms surjective_addI
 #print axioms bijective_addI
 
+/-! ### Discharging the debt
+
+`PMapSelfAdjointAt` was an *assumed* form of `A† = A`.  It is derived here, so
+everything above becomes a theorem about genuinely self-adjoint operators
+rather than about operators satisfying a condition asserted to be equivalent.
+
+The two mathlib lemmas line up exactly: `mem_adjoint_domain_of_exists` consumes
+precisely the formal-adjoint hypothesis of `PMapSelfAdjointAt`, and
+`adjoint_apply_eq` supplies the value.  All that was missing was transport along
+`A† = A`, which is one congruence lemma closed by proof irrelevance.
+
+This lives inside the `CompleteSpace` section because the `Star` instance on
+`LinearPMap` — hence `IsSelfAdjoint` itself — requires it. -/
+
+omit [CompleteSpace E] in
+/-- Transport a value along an equality of partially defined operators. -/
+private theorem apply_congr {f g : E →ₗ.[ℂ] E} (hfg : f = g) {y : E}
+    (hf : y ∈ f.domain) (hg : y ∈ g.domain) : f ⟨y, hf⟩ = g ⟨y, hg⟩ := by
+  subst hfg; rfl
+
+/-- **`A† = A` gives `PMapSelfAdjointAt`.** -/
+theorem pmapSelfAdjointAt_of_adjoint_eq (hd : Dense (A.domain : Set E))
+    (hEq : A.adjoint = A) : PMapSelfAdjointAt A := by
+  intro y w hw
+  have hmem : y ∈ A.adjoint.domain := A.mem_adjoint_domain_of_exists y ⟨w, hw⟩
+  have hval : A.adjoint ⟨y, hmem⟩ = w := LinearPMap.adjoint_apply_eq hd ⟨y, hmem⟩ hw
+  have hdom : y ∈ A.domain := hEq ▸ hmem
+  exact ⟨hdom, (apply_congr hEq hmem hdom).symm.trans hval⟩
+
+/-- **The debt, discharged.**  A self-adjoint `LinearPMap` satisfies
+`PMapSelfAdjointAt`; density comes free from `IsSelfAdjoint`. -/
+theorem pmapSelfAdjointAt_of_isSelfAdjoint (hsa : IsSelfAdjoint A) :
+    PMapSelfAdjointAt A :=
+  pmapSelfAdjointAt_of_adjoint_eq hsa.dense_domain hsa
+
+/-- A self-adjoint operator is symmetric, via the formal adjoint property. -/
+theorem pmapSymmetric_of_isSelfAdjoint (hsa : IsSelfAdjoint A) : PMapSymmetric A := by
+  intro x y
+  have hEq : A.adjoint = A := hsa
+  have hdom : (x : E) ∈ A.adjoint.domain := by rw [hEq]; exact x.2
+  have h := LinearPMap.adjoint_isFormalAdjoint (T := A) hsa.dense_domain
+    ⟨(x : E), hdom⟩ y
+  rwa [apply_congr hEq hdom x.2] at h
+
+/-- **`A + i` is bijective for a self-adjoint closed operator.**
+
+The unconditional statement: `i ∈ A.resolventSet` in PR #29624's sense, with no
+assumed stand-in for self-adjointness. -/
+theorem bijective_addI_of_isSelfAdjoint (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Bijective (addIMap A) :=
+  bijective_addI (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl
+
+#print axioms pmapSelfAdjointAt_of_adjoint_eq
+#print axioms pmapSelfAdjointAt_of_isSelfAdjoint
+#print axioms pmapSymmetric_of_isSelfAdjoint
+#print axioms bijective_addI_of_isSelfAdjoint
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
