@@ -314,6 +314,111 @@ theorem cauchySeq_apply_of_cauchySeq_add_I (h : PMapSymmetric A) {x : ℕ → A.
 #print axioms cauchySeq_of_cauchySeq_add_I
 #print axioms cauchySeq_apply_of_cauchySeq_add_I
 
+/-! ## New ground: the range is closed, and `A + i` is surjective
+
+Nothing beyond this point exists in mathlib, and an extended search found no
+formalisation of it in Isabelle or Coq either.
+
+`isClosed_rangeAddI` is the first genuinely topological proof here.  Given
+`(A + i)xₙ → p`, the Cauchy transfer makes `xₙ` and `A xₙ` Cauchy, completeness
+converges them to `x₀` and `v`, the pairs `(xₙ, A xₙ)` lie in the graph, and
+closedness of `A` puts `(x₀, v)` there too — so `x₀` is in the domain with
+`A x₀ = v` and `p = (A + i)x₀`.
+
+`surjective_addI` then combines it with the density step: a closed submodule of
+a complete space has an orthogonal projection, so trivial complement forces it
+to be everything.  The range is carried as a `Submodule` rather than a `Set`
+precisely so that machinery applies. -/
+
+section Closed
+
+variable [CompleteSpace E]
+
+/-- `A + i` as an honest linear map on the domain. -/
+noncomputable def addIMap (A : E →ₗ.[ℂ] E) : A.domain →ₗ[ℂ] E :=
+  A.toFun + Complex.I • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem addIMap_apply (x : A.domain) :
+    addIMap A x = A x + Complex.I • (x : E) := rfl
+
+/-- The range of `A + i`, as a submodule. -/
+noncomputable def rangeAddI (A : E →ₗ.[ℂ] E) : Submodule ℂ E :=
+  LinearMap.range (addIMap A)
+
+/-- **The range of `A + i` is closed.**
+
+Cauchy transfer, completeness, and closedness of the graph.  The step the whole
+surjectivity argument was waiting on. -/
+theorem isClosed_rangeAddI (h : PMapSymmetric A) (hcl : A.IsClosed) :
+    IsClosed ((rangeAddI A : Submodule ℂ E) : Set E) := by
+  have hcl' : _root_.IsClosed (A.graph : Set (E × E)) := hcl
+  rw [rangeAddI, LinearMap.coe_range]
+  refine IsSeqClosed.isClosed ?_
+  intro y p hmem hp
+  choose x hx using hmem
+  have hfe : (fun n => A (x n) + Complex.I • ((x n : E))) = y := funext hx
+  have hgc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E)) := by
+    rw [hfe]; exact hp.cauchySeq
+  obtain ⟨x₀, hx₀⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_cauchySeq_add_I h hgc)
+  obtain ⟨v, hv⟩ := cauchySeq_tendsto_of_complete (cauchySeq_apply_of_cauchySeq_add_I h hgc)
+  have hpair : Filter.Tendsto (fun n => (((x n : E)), A (x n))) Filter.atTop
+      (nhds (x₀, v)) := hx₀.prodMk_nhds hv
+  have hin : (x₀, v) ∈ (A.graph : Set (E × E)) :=
+    hcl'.mem_of_tendsto hpair (Filter.Eventually.of_forall fun n => A.mem_graph (x n))
+  obtain ⟨x₀', hcoe, hval⟩ := (A.mem_graph_iff).mp hin
+  refine ⟨x₀', ?_⟩
+  have hsum : Filter.Tendsto (fun n => A (x n) + Complex.I • ((x n : E))) Filter.atTop
+      (nhds (v + Complex.I • x₀)) := hv.add (hx₀.const_smul Complex.I)
+  rw [hfe] at hsum
+  rw [addIMap_apply, hval, hcoe]
+  exact tendsto_nhds_unique hsum hp
+
+omit [CompleteSpace E] in
+/-- **The range has trivial orthogonal complement**, from the density step. -/
+theorem orthogonal_rangeAddI_eq_bot (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A) :
+    (rangeAddI A)ᗮ = ⊥ := by
+  rw [Submodule.eq_bot_iff]
+  intro y hy
+  refine eq_zero_of_orthogonal_range hsa h fun x => ?_
+  have hmem : addIMap A x ∈ rangeAddI A := ⟨x, rfl⟩
+  simpa using (Submodule.mem_orthogonal' _ _).mp hy _ hmem
+
+/-- **`A + i` is surjective.**
+
+Closed plus dense.  `HasOrthogonalProjection` comes from the range being a
+closed submodule of a complete space, and then trivial complement forces
+`range = ⊤`. -/
+theorem surjective_addI (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) :
+    Function.Surjective (addIMap A) := by
+  have hclosed := isClosed_rangeAddI h hcl
+  have : CompleteSpace (rangeAddI A) := hclosed.completeSpace_coe
+  have htop : rangeAddI A = ⊤ :=
+    Submodule.orthogonal_eq_bot_iff.mp (orthogonal_rangeAddI_eq_bot hsa h)
+  intro y
+  have : y ∈ rangeAddI A := htop ▸ Submodule.mem_top
+  exact this
+
+/-- **`A + i` is bijective**, i.e. `i` lies in the resolvent set.
+
+This is the shape mathlib4 PR #29624 wants: `Function.Bijective` of the shifted
+operator is its `resolventSet` membership, so `inverseLM` and the resolvent
+identities apply directly once that PR lands. -/
+theorem bijective_addI (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) :
+    Function.Bijective (addIMap A) := by
+  refine ⟨fun a b hab => ?_, surjective_addI hsa h hcl⟩
+  exact add_I_injective h (by simpa using hab)
+
+#print axioms addIMap_apply
+#print axioms isClosed_rangeAddI
+#print axioms orthogonal_rangeAddI_eq_bot
+#print axioms surjective_addI
+#print axioms bijective_addI
+
+end Closed
+
 #print axioms pmapSymmetric_toSymmetric
 #print axioms pmap_norm_add_I_sq
 #print axioms add_I_injective
