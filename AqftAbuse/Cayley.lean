@@ -1377,6 +1377,61 @@ theorem domain_dense (hsa : IsSelfAdjoint A) : Dense (A.domain : Set E) :=
 #print axioms norm_yosidaFactor_sub_self_le
 #print axioms domain_dense
 
+/-! ### Stone, step 4: convergence off the domain, by density
+
+Step 3 gave `‖R_s y - y‖ ≤ |s|·‖A y‖` for `y` in the domain.  Density extends
+it to all of `E` by the usual three-epsilon split: approximate `y` by `v` in the
+domain, use the **contraction bound** on `R_s(y - v)` — which is where step 1
+earns its keep off the domain — and step 3 on `v`.
+
+Stated in ε–δ form rather than as a `Tendsto`, because the `s ≠ 0` side
+condition makes the filter formulation awkward and buys nothing here. -/
+
+/-- **Step 4: `R_s → I` strongly on all of `E`.**
+
+For every `y` and every `ε`, there is a `δ` such that `|s| < δ` forces
+`‖R_s y - y‖ < ε`.  No assumption that `y` is in the domain. -/
+theorem exists_delta_norm_yosidaFactor_sub_self_lt (hsa : IsSelfAdjoint A)
+    (hcl : A.IsClosed) (y : E) {ε : ℝ} (hε : 0 < ε) :
+    ∃ δ > 0, ∀ {s : ℝ} (hs : s ≠ 0), |s| < δ →
+      ‖yosidaFactor hsa hcl hs y - y‖ < ε := by
+  obtain ⟨v, hvmem, hvdist⟩ :=
+    Metric.mem_closure_iff.mp (hsa.dense_domain y) (ε / 3) (by positivity)
+  set x : A.domain := ⟨v, hvmem⟩ with hxdef
+  refine ⟨ε / (3 * (‖A x‖ + 1)), by positivity, ?_⟩
+  intro s hs hsδ
+  have hvy : ‖y - v‖ < ε / 3 := by rwa [← dist_eq_norm]
+  have hmid : |s| * ‖A x‖ < ε / 3 := by
+    have hpos : 0 < ‖A x‖ + 1 := by positivity
+    have hle : |s| * ‖A x‖ ≤ |s| * (‖A x‖ + 1) := by
+      exact mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg s)
+    have hc : (0:ℝ) < ‖A x‖ + 1 := by positivity
+    have hlt : |s| * (‖A x‖ + 1) < ε / 3 := by
+      calc |s| * (‖A x‖ + 1)
+          < ε / (3 * (‖A x‖ + 1)) * (‖A x‖ + 1) := mul_lt_mul_of_pos_right hsδ hc
+        _ = ε / 3 := by field_simp
+    linarith
+  have hcontr : ‖yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v‖ ≤ ‖y - v‖ := by
+    rw [← map_sub]
+    exact norm_yosidaFactor_apply_le hsa hcl hs _
+  have hstep3 : ‖yosidaFactor hsa hcl hs v - v‖ ≤ |s| * ‖A x‖ :=
+    norm_yosidaFactor_sub_self_le hsa hcl hs x
+  have hsplit : ‖yosidaFactor hsa hcl hs y - y‖
+      ≤ ‖yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v‖
+        + ‖yosidaFactor hsa hcl hs v - v‖ + ‖v - y‖ := by
+    have h1 : yosidaFactor hsa hcl hs y - y
+        = (yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v)
+          + (yosidaFactor hsa hcl hs v - v) + (v - y) := by abel
+    rw [h1]
+    exact le_trans (norm_add_le _ _) (by
+      gcongr
+      exact norm_add_le _ _)
+  have hvy' : ‖v - y‖ < ε / 3 := by
+    rw [← neg_sub, norm_neg]; exact hvy
+  linarith
+
+#print axioms exists_delta_norm_yosidaFactor_sub_self_lt
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
