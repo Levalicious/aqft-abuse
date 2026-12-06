@@ -32,6 +32,10 @@ applies to any symmetric operator on any domain.
 -/
 
 import Mathlib.Analysis.InnerProductSpace.LinearPMap
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Commute
+import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Instances
+import Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap
 
 namespace Cayley
 
@@ -872,6 +876,787 @@ theorem cayley_eq_self_imp_zero (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
 #print axioms cayleyEquiv_apply
 #print axioms cayleyUnitary_isStarNormal
 #print axioms cayley_eq_self_imp_zero
+
+/-! ### The pullback: recovering `A` from `U`
+
+The inverse Cayley transform is usually written `A = i(1 + U)(1 - U)⁻¹`, and
+the obvious worry is that `z ↦ i(1+z)/(1-z)` is **unbounded near `z = 1`**, so
+feeding it to a functional calculus would need the unbounded theory this whole
+file exists to avoid.
+
+It does not.  Multiplying through by `(1 - U)` gives an *identity*:
+
+  `A (y - U y) = i (y + U y)`   for every `y : E`
+
+with no inverse and no unbounded function anywhere.  Setting `y = (A + i)x`,
+
+  `(1 - U)y = 2i·x`   and   `(1 + U)y = 2·A x`
+
+so both sides are `2i·A x` and the content is linearity.  **The pullback is
+algebraic.**
+
+The analytic difficulty has not vanished — it has moved somewhere honest.
+`1 - U` is injective (`cayley_eq_self_imp_zero`) but *not* surjective: its
+range is exactly `A`'s domain, dense and proper.  That is what "unbounded near
+`z = 1`" means operationally, and stated this way it costs nothing, because the
+identity only ever applies `A` to vectors already in the range. -/
+
+/-- With `y = (A + i)x`, the two Cayley combinations are `2i·x` and `2·A x`. -/
+theorem cayley_combinations (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    ∃ x : A.domain,
+      y - cayley hsa hcl y = (2 * Complex.I) • (x : E) ∧
+      y + cayley hsa hcl y = (2 : ℂ) • A x := by
+  obtain ⟨x, hx⟩ := (bijective_addI_of_isSelfAdjoint hsa hcl).2 y
+  have hy : A x + Complex.I • (x : E) = y := hx
+  have hU : cayley hsa hcl y = A x - Complex.I • (x : E) := by
+    rw [← hy]; exact cayley_addIMap hsa hcl x
+  refine ⟨x, ?_, ?_⟩
+  · rw [hU, ← hy, two_mul, add_smul]; abel
+  · rw [hU, ← hy, two_smul]; abel
+
+/-- **`(1 - U)` lands in the domain of `A`.**
+
+Its range is exactly `A.domain` — dense and proper, which is the operational
+content of the pullback function blowing up at `z = 1`. -/
+theorem sub_cayley_mem_domain (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    y - cayley hsa hcl y ∈ A.domain := by
+  obtain ⟨x, hx, -⟩ := cayley_combinations hsa hcl y
+  rw [hx]
+  exact Submodule.smul_mem _ _ x.2
+
+/-- **The pullback identity.**
+
+`A (y - U y) = i (y + U y)`, for every `y`.  This is `A = i(1 + U)(1 - U)⁻¹`
+with the inverse cleared, so no unbounded function is ever applied to `U`. -/
+theorem apply_sub_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    A ⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩
+      = Complex.I • (y + cayley hsa hcl y) := by
+  obtain ⟨x, hx, hs⟩ := cayley_combinations hsa hcl y
+  have hsub : (⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩ : A.domain)
+      = (2 * Complex.I) • x := by
+    apply Subtype.ext
+    simp only [Submodule.coe_smul]
+    exact hx
+  rw [hsub]
+  show A.toFun ((2 * Complex.I) • x) = Complex.I • (y + cayley hsa hcl y)
+  rw [map_smul, hs, smul_smul]
+  congr 1
+  ring
+
+#print axioms cayley_combinations
+#print axioms sub_cayley_mem_domain
+#print axioms apply_sub_cayley
+
+/-! ### `range (1 - U)` is exactly the domain
+
+The sharp form of the previous section's observation.  `sub_cayley_mem_domain`
+gave one inclusion; the other is as easy, since `v ∈ A.domain` is hit by
+`y = (A + i)((2i)⁻¹·v)`.
+
+The consequence is the whole story about `z = 1`.  `1 - U` is surjective
+**exactly** when `A.domain = ⊤` — that is, exactly when `A` is everywhere
+defined.  For a genuinely unbounded `A` the range is dense and proper, `1` sits
+in the spectrum of `U`, and a function pulled back along `z ↦ i(1+z)/(1-z)`
+must extend continuously there to be fed to `cfc`.
+
+Which pins down the calculus available for free: `f(A) := g(U)` with
+`g = f ∘ (inverse Cayley)` requires `f` to have the SAME limit at `+∞` and
+`-∞` — see the resolvent section below, which corrects this.  `f = id` recovers `A` itself and fails,
+correctly, since `A` is unbounded.  Nothing here fakes the unbounded calculus;
+the boundary is where the mathematics puts it. -/
+
+theorem exists_sub_cayley_eq (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {v : E} (hv : v ∈ A.domain) : ∃ y : E, y - cayley hsa hcl y = v := by
+  set x : A.domain := ((2 * Complex.I)⁻¹ : ℂ) • (⟨v, hv⟩ : A.domain) with hxdef
+  refine ⟨A x + Complex.I • (x : E), ?_⟩
+  rw [cayley_addIMap hsa hcl x]
+  have halg : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E))
+      = (2 * Complex.I) • (x : E) := by rw [two_mul, add_smul]; abel
+  rw [halg, hxdef]
+  have h2 : (2 * Complex.I) ≠ 0 := by simp [Complex.I_ne_zero]
+  simp only [Submodule.coe_smul, smul_smul, mul_inv_cancel₀ h2, one_smul]
+
+/-- **`range (1 - U) = A.domain`.** -/
+theorem range_sub_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Set.range (fun y => y - cayley hsa hcl y) = (A.domain : Set E) := by
+  ext v
+  constructor
+  · rintro ⟨y, rfl⟩
+    exact sub_cayley_mem_domain hsa hcl y
+  · intro hv
+    exact exists_sub_cayley_eq hsa hcl hv
+
+/-- **`1 - U` is surjective exactly when `A` is everywhere defined.**
+
+So for a genuinely unbounded `A` it is not, which is precisely why `1` lies in
+the spectrum of `U` and why only the bounded calculus pulls back. -/
+theorem sub_cayley_surjective_iff (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Surjective (fun y => y - cayley hsa hcl y) ↔ A.domain = ⊤ := by
+  rw [← Set.range_eq_univ, range_sub_cayley hsa hcl]
+  constructor
+  · intro h
+    apply SetLike.coe_injective
+    rw [h]
+    simp
+  · intro h
+    rw [h]
+    simp
+
+#print axioms exists_sub_cayley_eq
+#print axioms range_sub_cayley
+#print axioms sub_cayley_surjective_iff
+
+/-! ### The bounded functional calculus, and that it commutes with `A`
+
+`cfc` applies to `cayleyUnitary` directly, so the *definition* is immediate.
+The content is the relation to `A`, and it is exactly the operational form of
+the spectral theorem:
+
+  **every `cfc g U` preserves `A.domain` and commutes with `A` there.**
+
+The proof needs only three things already in hand.  `Commute.cfc` gives
+`Commute (cfc g U) U` — its second hypothesis, `Commute (star U) U`, is
+`IsStarNormal`, which `cayleyUnitary_isStarNormal` supplies.  Then
+`range_sub_cayley` writes any `v ∈ A.domain` as `y - U y`, and pushing `T`
+through gives `T v = T y - U (T y)`, again of that form.  Finally
+`apply_sub_cayley` evaluates `A` on both, and the two sides agree because `T`
+commutes with `U` and is linear.
+
+No continuity side condition appears, because `g` is never required to be a
+pullback of anything — the theorem holds for *every* `g`.  Constructing `g`
+from an `f` on `ℝ` is the step that needs the limit at `z = 1`, and it is still
+not done. -/
+
+attribute [local instance] IsStarNormal.instContinuousFunctionalCalculus
+
+/-- The bounded functional calculus of `A`, as `cfc` of its Cayley unitary. -/
+noncomputable def fcalc (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ) :
+    E →L[ℂ] E :=
+  haveI := cayleyUnitary_isStarNormal hsa hcl
+  cfc g (cayleyUnitary hsa hcl : E →L[ℂ] E)
+
+/-- `cfc g U` commutes with `U`. -/
+theorem fcalc_commute_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ) :
+    Commute (fcalc hsa hcl g) (cayleyUnitary hsa hcl : E →L[ℂ] E) := by
+  haveI := cayleyUnitary_isStarNormal hsa hcl
+  exact Commute.cfc (Commute.refl _)
+    (cayleyUnitary_isStarNormal hsa hcl).star_comm_self g
+
+/-- Pointwise form of that commutation. -/
+theorem fcalc_cayley_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    (y : E) :
+    fcalc hsa hcl g ((cayleyUnitary hsa hcl : E →L[ℂ] E) y)
+      = (cayleyUnitary hsa hcl : E →L[ℂ] E) (fcalc hsa hcl g y) := by
+  have h : (cayleyUnitary hsa hcl : E →L[ℂ] E) * (fcalc hsa hcl g)
+      = (fcalc hsa hcl g) * (cayleyUnitary hsa hcl : E →L[ℂ] E) :=
+    (fcalc_commute_cayley hsa hcl g).symm
+  have hy := congrArg (fun S : E →L[ℂ] E => S y) h
+  simpa using hy.symm
+
+/-- `U` as a continuous linear map agrees with `cayley`. -/
+@[simp] theorem cayleyUnitary_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    (cayleyUnitary hsa hcl : E →L[ℂ] E) y = cayley hsa hcl y := by
+  simp [cayleyUnitary, cayleyEquiv]
+  rfl
+
+/-- **The calculus preserves the domain.** -/
+theorem fcalc_mem_domain (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    {v : E} (hv : v ∈ A.domain) : fcalc hsa hcl g v ∈ A.domain := by
+  obtain ⟨y, hy⟩ := exists_sub_cayley_eq hsa hcl hv
+  have hTv : fcalc hsa hcl g v
+      = fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← hy, map_sub]
+    congr 1
+    rw [← cayleyUnitary_apply hsa hcl, ← cayleyUnitary_apply hsa hcl]
+    exact fcalc_cayley_apply hsa hcl g y
+  rw [hTv]
+  exact sub_cayley_mem_domain hsa hcl _
+
+/-- **The calculus commutes with `A` on the domain.**
+
+The operational content of the spectral theorem: for every `g`, `cfc g U` maps
+`A.domain` into itself and `A ∘ cfc g U = cfc g U ∘ A` there. -/
+theorem fcalc_commute_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (g : ℂ → ℂ)
+    {v : E} (hv : v ∈ A.domain) :
+    A ⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩
+      = fcalc hsa hcl g (A ⟨v, hv⟩) := by
+  obtain ⟨y, hy⟩ := exists_sub_cayley_eq hsa hcl hv
+  have hcomm : fcalc hsa hcl g (cayley hsa hcl y)
+      = cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← cayleyUnitary_apply hsa hcl, ← cayleyUnitary_apply hsa hcl]
+    exact fcalc_cayley_apply hsa hcl g y
+  have hTv : fcalc hsa hcl g v
+      = fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y) := by
+    rw [← hy, map_sub, hcomm]
+  have hleft : A ⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩
+      = Complex.I • (fcalc hsa hcl g y + cayley hsa hcl (fcalc hsa hcl g y)) := by
+    have hsubst : (⟨fcalc hsa hcl g v, fcalc_mem_domain hsa hcl g hv⟩ : A.domain)
+        = ⟨fcalc hsa hcl g y - cayley hsa hcl (fcalc hsa hcl g y),
+            sub_cayley_mem_domain hsa hcl _⟩ := Subtype.ext hTv
+    rw [hsubst]
+    exact apply_sub_cayley hsa hcl _
+  have hright : A ⟨v, hv⟩ = Complex.I • (y + cayley hsa hcl y) := by
+    have hsubst : (⟨v, hv⟩ : A.domain)
+        = ⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩ :=
+      Subtype.ext hy.symm
+    rw [hsubst]
+    exact apply_sub_cayley hsa hcl y
+  rw [hleft, hright, map_smul, map_add, hcomm]
+
+#print axioms fcalc_commute_cayley
+#print axioms cayleyUnitary_apply
+#print axioms fcalc_mem_domain
+#print axioms fcalc_commute_apply
+
+/-! ### The resolvent: what the calculus actually delivers
+
+I claimed earlier that the pullback works for "continuous `f` with a limit at
+infinity".  That is **wrong**, and the computation says why.  On the circle,
+`z = e^{iθ}` gives
+
+  `i(1+z)/(1-z) = -sin θ/(1 - cos θ) = -cot(θ/2)`
+
+which is real — that is why `A` is self-adjoint — and runs to `-∞` as `θ → 0⁺`
+but `+∞` as `θ → 0⁻`.  Approaching `z = 1` from the two sides of the circle
+reaches the two *ends* of `ℝ`.  So `g = f ∘ (inverse Cayley)` is continuous at
+`1` only if
+
+  `lim_{x→+∞} f(x) = lim_{x→-∞} f(x)`
+
+— the **same** limit, i.e. `f` extends to the *one-point* compactification.
+Two different limits fails.
+
+The consequence I should have drawn immediately: `e^{itx}` has **no** limit at
+either end, so `e^{itA}` is **not** in the image of this pullback, and Stone's
+theorem is *not* reachable from the continuous calculus.  The classical route
+goes through a spectral *measure* and bounded *Borel* functions — so
+projection-valued measures return, not as the foundation (which the Cayley
+route genuinely avoided) but as the continuous-to-Borel extension.
+
+What *is* reachable, and is what the spectrum condition is phrased in terms of,
+is the **resolvent**: `(x - w)⁻¹ → 0` at both ends, so it extends by `0` at
+`z = 1`.  `resolventSubZ` below is that operator, built directly from
+`bijective_subZ` with no functional calculus at all — which is the honest way
+to get it, since it needs no continuity argument. -/
+
+/-- **The resolvent `(A - z)⁻¹` for non-real `z`**, as a linear equivalence.
+
+Built from `bijective_subZ` directly.  No functional calculus and no
+continuity side condition: `A - z` is bijective, so it simply inverts. -/
+noncomputable def resolventEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : A.domain ≃ₗ[ℂ] E :=
+  LinearEquiv.ofBijective (subZMap A z)
+    (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+      (pmapSymmetric_of_isSelfAdjoint hsa) hcl hz)
+
+/-- `(A - z)⁻¹ : E → A.domain`. -/
+noncomputable def resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : E →ₗ[ℂ] A.domain :=
+  (resolventEquiv hsa hcl hz).symm.toLinearMap
+
+@[simp] theorem subZMap_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    subZMap A z (resolvent hsa hcl hz y) = y :=
+  (resolventEquiv hsa hcl hz).apply_symm_apply y
+
+@[simp] theorem resolvent_subZMap (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (x : A.domain) :
+    resolvent hsa hcl hz (subZMap A z x) = x :=
+  (resolventEquiv hsa hcl hz).symm_apply_apply x
+
+/-- **The defining identity**: `(A - z)(A - z)⁻¹ y = y`. -/
+theorem apply_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    A (resolvent hsa hcl hz y) - z • ((resolvent hsa hcl hz y : A.domain) : E) = y := by
+  have h := subZMap_resolvent hsa hcl hz y
+  rwa [subZMap_apply] at h
+
+/-- **The resolvent is a contraction**, with the expected bound
+`‖(A - z)⁻¹‖ ≤ 1/|Im z|`.
+
+Immediate from `abs_im_mul_norm_le`, and it is the estimate the spectrum
+condition is stated with. -/
+theorem norm_resolvent_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    |z.im| * ‖((resolvent hsa hcl hz y : A.domain) : E)‖ ≤ ‖y‖ := by
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric
+    (pmapSymmetric_of_isSelfAdjoint hsa)) z (resolvent hsa hcl hz y)
+  rwa [apply_resolvent hsa hcl hz y] at hb
+
+#print axioms subZMap_resolvent
+#print axioms resolvent_subZMap
+#print axioms apply_resolvent
+#print axioms norm_resolvent_le
+
+/-! ### Toward Stone: the resolvent as a bounded operator, and contractions
+
+`cfc` cannot produce `e^{itA}` — the pullback of `e^{itx}` oscillates at
+`z = 1`.  So Stone goes the other way, through
+
+  `e^{itA} = lim_{n→∞} (I - i(t/n)A)^{-n}`
+
+which uses **only the resolvent**.  Each factor is built here and shown to be a
+contraction, which is what makes the limit converge.
+
+The algebra: `I - isA = -is(A + i/s) = -is(A - z)` with `z = i·(-1/s)`, so
+
+  `(I - isA)^{-1} = (i/s)(A - z)^{-1}`
+
+and `|Im z| = 1/|s|`, so `norm_resolvent_le` gives `‖(A-z)^{-1}y‖ ≤ |s|‖y‖` and
+the `1/|s|` prefactor cancels it exactly.  `‖(I - isA)^{-1}‖ ≤ 1`. -/
+
+theorem im_I_mul_real (r : ℝ) : (Complex.I * (r : ℂ)).im = r := by simp
+
+/-- **The resolvent as a bounded operator**, with `‖(A - z)^{-1}‖ ≤ 1/|Im z|`. -/
+noncomputable def resolventCLM (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) : E →L[ℂ] E :=
+  LinearMap.mkContinuous (A.domain.subtype.comp (resolvent hsa hcl hz)) |z.im|⁻¹
+    (by
+      intro y
+      have h := norm_resolvent_le hsa hcl hz y
+      have hpos : 0 < |z.im| := abs_pos.mpr hz
+      have hgoal : ‖((resolvent hsa hcl hz y : A.domain) : E)‖ ≤ |z.im|⁻¹ * ‖y‖ := by
+        rw [inv_mul_eq_div, le_div_iff₀ hpos]
+        linarith
+      exact hgoal)
+
+@[simp] theorem resolventCLM_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    resolventCLM hsa hcl hz y = ((resolvent hsa hcl hz y : A.domain) : E) := rfl
+
+theorem norm_resolventCLM_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z : ℂ} (hz : z.im ≠ 0) (y : E) :
+    ‖resolventCLM hsa hcl hz y‖ ≤ |z.im|⁻¹ * ‖y‖ := by
+  rw [resolventCLM_apply]
+  have h := norm_resolvent_le hsa hcl hz y
+  have hpos : 0 < |z.im| := abs_pos.mpr hz
+  rw [inv_mul_eq_div, le_div_iff₀ hpos]
+  linarith
+
+/-- The point `z = i·(-1/s)`, whose resolvent builds `(I - isA)^{-1}`. -/
+theorem yosidaPoint_im_ne_zero {s : ℝ} (hs : s ≠ 0) :
+    (Complex.I * ((-s⁻¹ : ℝ) : ℂ)).im ≠ 0 := by
+  rw [im_I_mul_real]
+  simpa using hs
+
+/-- **`(I - isA)^{-1}`** for real `s ≠ 0`. -/
+noncomputable def yosidaFactor (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) : E →L[ℂ] E :=
+  (Complex.I / (s : ℂ)) • resolventCLM hsa hcl (yosidaPoint_im_ne_zero hs)
+
+/-- **It is a contraction.**
+
+The `1/|s|` from the scalar cancels the `|s|` from the resolvent bound exactly,
+so the norm is at most `1` — uniformly in `s`.  That uniformity is what makes
+`(I - i(t/n)A)^{-n}` stay bounded as `n → ∞`. -/
+theorem norm_yosidaFactor_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ‖yosidaFactor hsa hcl hs y‖ ≤ ‖y‖ := by
+  have hres := norm_resolventCLM_apply_le hsa hcl (yosidaPoint_im_ne_zero hs) y
+  rw [im_I_mul_real] at hres
+  have hsabs : |(-s⁻¹ : ℝ)| = |s|⁻¹ := by
+    rw [abs_neg, abs_inv]
+  rw [hsabs, inv_inv] at hres
+  have hscal : ‖(Complex.I / (s : ℂ))‖ = |s|⁻¹ := by
+    rw [norm_div, Complex.norm_I, Complex.norm_real, one_div, Real.norm_eq_abs]
+  calc ‖yosidaFactor hsa hcl hs y‖
+      = ‖(Complex.I / (s : ℂ))‖ * ‖resolventCLM hsa hcl (yosidaPoint_im_ne_zero hs) y‖ := by
+        rw [yosidaFactor, smul_apply, norm_smul]
+    _ ≤ |s|⁻¹ * (|s| * ‖y‖) := by
+        rw [hscal]
+        exact mul_le_mul_of_nonneg_left hres (by positivity)
+    _ = ‖y‖ := by
+        have hne : |s| ≠ 0 := abs_ne_zero.mpr hs
+        field_simp
+
+/-- **`(I - isA)` inverts it**: applied to `yosidaFactor y`, we recover `y`. -/
+theorem yosidaFactor_inverts (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ((Complex.I / (s : ℂ)) • (A (resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y)
+        - (Complex.I * ((-s⁻¹ : ℝ) : ℂ))
+          • ((resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y : A.domain) : E))) =
+      (Complex.I / (s : ℂ)) • y := by
+  rw [apply_resolvent hsa hcl (yosidaPoint_im_ne_zero hs) y]
+
+#print axioms im_I_mul_real
+#print axioms resolventCLM_apply
+#print axioms norm_resolventCLM_apply_le
+#print axioms yosidaPoint_im_ne_zero
+#print axioms norm_yosidaFactor_apply_le
+#print axioms yosidaFactor_inverts
+
+/-! ### Stone, step 2 and 3: the powers, and convergence on the domain
+
+Step 2 is immediate from step 1: the `n`-th power of a contraction is a
+contraction, by induction.  That is what keeps `(I - i(t/n)A)^{-n}` bounded as
+`n → ∞`.
+
+Step 3 is the estimate that makes the limit *exist*, and it is the piece I
+flagged as the genuinely hard one.  It turns out to be short, for a reason
+worth stating: on the domain,
+
+  `R_s y - y = R_s((I - isA)y - y + isA y) = is·R_s(A y)`
+
+so `‖R_s y - y‖ ≤ |s|·‖A y‖` — the contraction bound does all the work and the
+convergence rate is linear in `s`.  Off the domain it extends by density, which
+is the standard three-epsilon argument and the remaining step. -/
+
+/-- `(I - isA)^{-n}`. -/
+noncomputable def yosidaPow (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (n : ℕ) : E →L[ℂ] E :=
+  (yosidaFactor hsa hcl hs) ^ n
+
+/-- **Step 2: the powers are contractions, uniformly in `n` and `s`.** -/
+theorem norm_yosidaPow_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (n : ℕ) (y : E) :
+    ‖yosidaPow hsa hcl hs n y‖ ≤ ‖y‖ := by
+  induction n generalizing y with
+  | zero => simp [yosidaPow]
+  | succ n ih =>
+      have hstep : yosidaPow hsa hcl hs (n + 1) y
+          = yosidaPow hsa hcl hs n (yosidaFactor hsa hcl hs y) := by
+        simp [yosidaPow, pow_succ]
+      rw [hstep]
+      exact le_trans (ih _) (norm_yosidaFactor_apply_le hsa hcl hs y)
+
+omit [CompleteSpace E] in
+/-- `(I - isA)x` rewritten through the resolvent's own shift. -/
+theorem sub_smul_apply_eq {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    (x : E) - (Complex.I * (s : ℂ)) • A x
+      = (-(Complex.I * (s : ℂ))) • subZMap A (Complex.I * ((-s⁻¹ : ℝ) : ℂ)) x := by
+  have hs' : (s : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hcast : ((-s⁻¹ : ℝ) : ℂ) = -(s : ℂ)⁻¹ := by push_cast; ring
+  have hss : (-(Complex.I * (s : ℂ))) * (Complex.I * ((-s⁻¹ : ℝ) : ℂ)) = -1 := by
+    rw [hcast]
+    have hexp : (-(Complex.I * (s : ℂ))) * (Complex.I * -(s : ℂ)⁻¹)
+        = (Complex.I * Complex.I) * ((s : ℂ) * (s : ℂ)⁻¹) := by ring
+    rw [hexp, Complex.I_mul_I, mul_inv_cancel₀ hs', mul_one]
+  rw [subZMap_apply, smul_sub, smul_smul, hss, neg_one_smul, sub_neg_eq_add,
+    neg_smul]
+  abel
+
+/-- **`(I - isA)^{-1}` inverts `(I - isA)` on the domain.** -/
+theorem yosidaFactor_apply_of_mem (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    yosidaFactor hsa hcl hs ((x : E) - (Complex.I * (s : ℂ)) • A x) = (x : E) := by
+  rw [sub_smul_apply_eq hs x, yosidaFactor, smul_apply, map_smul,
+    resolventCLM_apply, resolvent_subZMap]
+  rw [smul_smul]
+  have hs' : (s : ℂ) ≠ 0 := by exact_mod_cast hs
+  have : (Complex.I / (s : ℂ)) * (-(Complex.I * (s : ℂ))) = 1 := by
+    field_simp
+    simp [Complex.I_sq]
+  rw [this, one_smul]
+
+/-- **Step 3: linear convergence on the domain.**
+
+`‖(I - isA)^{-1} y - y‖ ≤ |s|·‖A y‖`.  So `R_s → I` strongly on `A.domain`,
+with rate `|s|`, and density extends it to all of `E`. -/
+theorem norm_yosidaFactor_sub_self_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    ‖yosidaFactor hsa hcl hs (x : E) - (x : E)‖ ≤ |s| * ‖A x‖ := by
+  have hinv := yosidaFactor_apply_of_mem hsa hcl hs x
+  have hdiff : yosidaFactor hsa hcl hs ((Complex.I * (s : ℂ)) • A x)
+      = yosidaFactor hsa hcl hs (x : E) - (x : E) := by
+    have harg : (Complex.I * (s : ℂ)) • A x
+        = (x : E) - ((x : E) - (Complex.I * (s : ℂ)) • A x) := by abel
+    rw [harg, map_sub, hinv]
+  rw [← hdiff]
+  refine le_trans (norm_yosidaFactor_apply_le hsa hcl hs _) ?_
+  rw [norm_smul, norm_mul, Complex.norm_I, one_mul, Complex.norm_real,
+    Real.norm_eq_abs]
+
+/-- The domain is dense, so step 3 extends to all of `E` — the one remaining
+ingredient for strong convergence. -/
+theorem domain_dense (hsa : IsSelfAdjoint A) : Dense (A.domain : Set E) :=
+  hsa.dense_domain
+
+#print axioms norm_yosidaPow_apply_le
+#print axioms sub_smul_apply_eq
+#print axioms yosidaFactor_apply_of_mem
+#print axioms norm_yosidaFactor_sub_self_le
+#print axioms domain_dense
+
+/-! ### Stone, step 4: convergence off the domain, by density
+
+Step 3 gave `‖R_s y - y‖ ≤ |s|·‖A y‖` for `y` in the domain.  Density extends
+it to all of `E` by the usual three-epsilon split: approximate `y` by `v` in the
+domain, use the **contraction bound** on `R_s(y - v)` — which is where step 1
+earns its keep off the domain — and step 3 on `v`.
+
+Stated in ε–δ form rather than as a `Tendsto`, because the `s ≠ 0` side
+condition makes the filter formulation awkward and buys nothing here. -/
+
+/-- **Step 4: `R_s → I` strongly on all of `E`.**
+
+For every `y` and every `ε`, there is a `δ` such that `|s| < δ` forces
+`‖R_s y - y‖ < ε`.  No assumption that `y` is in the domain. -/
+theorem exists_delta_norm_yosidaFactor_sub_self_lt (hsa : IsSelfAdjoint A)
+    (hcl : A.IsClosed) (y : E) {ε : ℝ} (hε : 0 < ε) :
+    ∃ δ > 0, ∀ {s : ℝ} (hs : s ≠ 0), |s| < δ →
+      ‖yosidaFactor hsa hcl hs y - y‖ < ε := by
+  obtain ⟨v, hvmem, hvdist⟩ :=
+    Metric.mem_closure_iff.mp (hsa.dense_domain y) (ε / 3) (by positivity)
+  set x : A.domain := ⟨v, hvmem⟩ with hxdef
+  refine ⟨ε / (3 * (‖A x‖ + 1)), by positivity, ?_⟩
+  intro s hs hsδ
+  have hvy : ‖y - v‖ < ε / 3 := by rwa [← dist_eq_norm]
+  have hmid : |s| * ‖A x‖ < ε / 3 := by
+    have hpos : 0 < ‖A x‖ + 1 := by positivity
+    have hle : |s| * ‖A x‖ ≤ |s| * (‖A x‖ + 1) := by
+      exact mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg s)
+    have hc : (0:ℝ) < ‖A x‖ + 1 := by positivity
+    have hlt : |s| * (‖A x‖ + 1) < ε / 3 := by
+      calc |s| * (‖A x‖ + 1)
+          < ε / (3 * (‖A x‖ + 1)) * (‖A x‖ + 1) := mul_lt_mul_of_pos_right hsδ hc
+        _ = ε / 3 := by field_simp
+    linarith
+  have hcontr : ‖yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v‖ ≤ ‖y - v‖ := by
+    rw [← map_sub]
+    exact norm_yosidaFactor_apply_le hsa hcl hs _
+  have hstep3 : ‖yosidaFactor hsa hcl hs v - v‖ ≤ |s| * ‖A x‖ :=
+    norm_yosidaFactor_sub_self_le hsa hcl hs x
+  have hsplit : ‖yosidaFactor hsa hcl hs y - y‖
+      ≤ ‖yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v‖
+        + ‖yosidaFactor hsa hcl hs v - v‖ + ‖v - y‖ := by
+    have h1 : yosidaFactor hsa hcl hs y - y
+        = (yosidaFactor hsa hcl hs y - yosidaFactor hsa hcl hs v)
+          + (yosidaFactor hsa hcl hs v - v) + (v - y) := by abel
+    rw [h1]
+    exact le_trans (norm_add_le _ _) (by
+      gcongr
+      exact norm_add_le _ _)
+  have hvy' : ‖v - y‖ < ε / 3 := by
+    rw [← neg_sub, norm_neg]; exact hvy
+  linarith
+
+#print axioms exists_delta_norm_yosidaFactor_sub_self_lt
+
+/-! ### Stone, step 5a: telescoping for commuting contractions
+
+The engine of step 5.  For commuting contractions `S`, `T`,
+
+  `‖Sⁿy - Tⁿy‖ ≤ n·‖(S - T)y‖`
+
+which is the estimate that turns "`R_s → I` as `s → 0`" into "`R_{t/n}ⁿ` is
+Cauchy in `n`".  The proof is induction, and the only two facts it uses are the
+contraction bounds and that `S - T` can be pushed through `Tⁿ` — which is
+commutativity.
+
+Stated for arbitrary continuous linear maps on a normed space, not for the
+resolvent, because nothing here is about the resolvent. -/
+
+section Telescope
+
+variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℂ F]
+
+/-- For continuous linear maps the monoid product *is* composition, so this is
+definitional. -/
+theorem mul_apply_eq (S T : F →L[ℂ] F) (y : F) : (S * T) y = S (T y) := rfl
+
+/-- Powers of a contraction are contractions. -/
+theorem norm_pow_apply_le {S : F →L[ℂ] F} (hS : ∀ y, ‖S y‖ ≤ ‖y‖) :
+    ∀ (m : ℕ) (z : F), ‖(S ^ m) z‖ ≤ ‖z‖ := by
+  intro m
+  induction m with
+  | zero => intro z; simp
+  | succ k ih =>
+      intro z
+      have hsp : (S ^ (k + 1)) z = S ((S ^ k) z) := by rw [pow_succ']; rfl
+      rw [hsp]
+      exact le_trans (hS _) (ih z)
+
+/-- **Telescoping estimate.**  For commuting contractions, the `n`-th powers
+differ by at most `n` times the difference. -/
+theorem norm_pow_apply_sub_pow_apply_le {S T : F →L[ℂ] F} (hST : Commute S T)
+    (hS : ∀ y, ‖S y‖ ≤ ‖y‖) (hT : ∀ y, ‖T y‖ ≤ ‖y‖) (n : ℕ) (y : F) :
+    ‖(S ^ n) y - (T ^ n) y‖ ≤ n * ‖S y - T y‖ := by
+  induction n generalizing y with
+  | zero => simp
+  | succ n ih =>
+      have hcomm : S ((T ^ n) y) = (T ^ n) (S y) :=
+        congrArg (fun M : F →L[ℂ] F => M y) (hST.pow_right n)
+      have hTT : T ((T ^ n) y) = (T ^ n) (T y) :=
+        congrArg (fun M : F →L[ℂ] F => M y) ((Commute.refl T).pow_right n)
+      have hsS : (S ^ (n + 1)) y = S ((S ^ n) y) := by rw [pow_succ']; rfl
+      have hsT : (T ^ (n + 1)) y = T ((T ^ n) y) := by rw [pow_succ']; rfl
+      rw [hsS, hsT]
+      have hchain : S ((S ^ n) y) - T ((T ^ n) y)
+          = S ((S ^ n) y - (T ^ n) y) + (T ^ n) (S y - T y) := by
+        rw [map_sub, map_sub, ← hcomm, ← hTT]
+        abel
+      rw [hchain]
+      refine le_trans (norm_add_le _ _) ?_
+      have hb1 : ‖S ((S ^ n) y - (T ^ n) y)‖ ≤ (n : ℝ) * ‖S y - T y‖ :=
+        le_trans (hS _) (ih y)
+      have hb2 : ‖(T ^ n) (S y - T y)‖ ≤ ‖S y - T y‖ := norm_pow_apply_le hT n _
+      have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by push_cast; ring
+      rw [hcast]
+      linarith
+
+end Telescope
+
+#print axioms mul_apply_eq
+#print axioms norm_pow_apply_le
+#print axioms norm_pow_apply_sub_pow_apply_le
+
+/-! ### Stone, step 5b: the first resolvent identity, and commutativity
+
+`R(z) - R(w) = (z - w)·R(z)R(w)`.
+
+The proof is injectivity of `A - z`: apply it to both sides and they agree, the
+left side because `A R(w)y = y + w·R(w)y` turns `(A - z)R(w)y` into
+`y + (w - z)R(w)y`.  No analysis — `bijective_subZ` does the work.
+
+Commutativity follows by adding the identity to its `z ↔ w` swap: the two
+prefactors cancel and leave `R(z)R(w) = R(w)R(z)`, which is step 5a's
+`Commute` hypothesis. -/
+
+/-- **The first resolvent identity.** -/
+theorem resolvent_sub_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) (y : E) :
+    resolvent hsa hcl hz y - resolvent hsa hcl hw y
+      = (z - w) • resolvent hsa hcl hz
+          ((resolvent hsa hcl hw y : A.domain) : E) := by
+  have hinj := (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl hz).1
+  refine hinj ?_
+  have hAw : A (resolvent hsa hcl hw y)
+      = y + w • ((resolvent hsa hcl hw y : A.domain) : E) :=
+    sub_eq_iff_eq_add.mp (apply_resolvent hsa hcl hw y)
+  have hleft : subZMap A z (resolvent hsa hcl hz y - resolvent hsa hcl hw y)
+      = (z - w) • ((resolvent hsa hcl hw y : A.domain) : E) := by
+    rw [map_sub, subZMap_resolvent, subZMap_apply, hAw, sub_smul]
+    abel
+  have hright : subZMap A z ((z - w) • resolvent hsa hcl hz
+      ((resolvent hsa hcl hw y : A.domain) : E))
+      = (z - w) • ((resolvent hsa hcl hw y : A.domain) : E) := by
+    rw [map_smul, subZMap_resolvent]
+  rw [hleft, hright]
+
+/-- Pointwise, in `E`. -/
+theorem resolventCLM_sub_resolventCLM (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) (y : E) :
+    resolventCLM hsa hcl hz y - resolventCLM hsa hcl hw y
+      = (z - w) • resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y) := by
+  have h := resolvent_sub_resolvent hsa hcl hz hw y
+  have hc := congrArg (fun x : A.domain => (x : E)) h
+  simpa using hc
+
+/-- **The resolvents commute.** -/
+theorem resolventCLM_commute (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) :
+    Commute (resolventCLM hsa hcl hz) (resolventCLM hsa hcl hw) := by
+  rcases eq_or_ne z w with rfl | hne
+  · exact Commute.refl _
+  · refine ContinuousLinearMap.ext fun y => ?_
+    have h1 := resolventCLM_sub_resolventCLM hsa hcl hz hw y
+    have h2 := resolventCLM_sub_resolventCLM hsa hcl hw hz y
+    have hzw : z - w ≠ 0 := sub_ne_zero.mpr hne
+    have h2' : (z - w) • resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)
+        = resolventCLM hsa hcl hz y - resolventCLM hsa hcl hw y := by
+      have hflip : (z - w) = -(w - z) := by ring
+      rw [hflip, neg_smul, ← h2]
+      abel
+    have key : (z - w) • (resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y)
+        - resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)) = 0 := by
+      rw [smul_sub, ← h1, h2', sub_self]
+    rcases smul_eq_zero.mp key with h | h
+    · exact absurd h hzw
+    · show resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y)
+          = resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)
+      rwa [sub_eq_zero] at h
+
+#print axioms resolvent_sub_resolvent
+#print axioms resolventCLM_sub_resolventCLM
+#print axioms resolventCLM_commute
+
+/-! ### Stone, step 5c: the Yosida approximation
+
+Comparing `(I - i(t/n)A)^{-n}` across different `n` directly is awkward — the
+exponents differ, so the telescoping estimate does not apply as it stands.  The
+classical fix is to replace `A` by a **bounded** approximation and exponentiate
+*that*, where the exponential is a power series.
+
+Rearranging `(I - isA)R_s = I` gives `isA R_s = R_s - I`, hence
+
+  `A_s := A R_s = (R_s - I)/(is)`
+
+which is manifestly bounded: a difference of contractions over `is`.  So
+`‖A_s‖ ≤ 2/|s|` with **no domain condition** — `A_s` is defined on all of `E`
+even though `A` is not.
+
+And on the domain `A_s y = R_s(A y)`, so step 4 gives `A_s y → A y` for free:
+the approximation converges because the resolvent does, read at `A y`. -/
+
+/-- **The Yosida approximation** `A_s = A(I - isA)^{-1} = (R_s - I)/(is)`,
+a bounded operator on all of `E`. -/
+noncomputable def yosidaApprox (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) : E →L[ℂ] E :=
+  ((Complex.I * (s : ℂ))⁻¹) • (yosidaFactor hsa hcl hs - 1)
+
+theorem yosidaApprox_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    yosidaApprox hsa hcl hs y
+      = ((Complex.I * (s : ℂ))⁻¹) • (yosidaFactor hsa hcl hs y - y) := by
+  simp [yosidaApprox]
+
+/-- **It is bounded**, by `2/|s|`, with no domain condition. -/
+theorem norm_yosidaApprox_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ‖yosidaApprox hsa hcl hs y‖ ≤ (2 / |s|) * ‖y‖ := by
+  have hsabs : (0:ℝ) < |s| := abs_pos.mpr hs
+  have hscal : ‖((Complex.I * (s : ℂ))⁻¹)‖ = |s|⁻¹ := by
+    rw [norm_inv, norm_mul, Complex.norm_I, one_mul, Complex.norm_real,
+      Real.norm_eq_abs]
+  have hdiff : ‖yosidaFactor hsa hcl hs y - y‖ ≤ 2 * ‖y‖ := by
+    refine le_trans (norm_sub_le _ _) ?_
+    have := norm_yosidaFactor_apply_le hsa hcl hs y
+    linarith
+  rw [yosidaApprox_apply, norm_smul, hscal]
+  calc |s|⁻¹ * ‖yosidaFactor hsa hcl hs y - y‖
+      ≤ |s|⁻¹ * (2 * ‖y‖) :=
+        mul_le_mul_of_nonneg_left hdiff (by positivity)
+    _ = 2 / |s| * ‖y‖ := by field_simp
+
+/-- **On the domain it is `R_s ∘ A`.** -/
+theorem yosidaApprox_eq_of_mem (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    yosidaApprox hsa hcl hs (x : E) = yosidaFactor hsa hcl hs (A x) := by
+  have hne : (Complex.I * (s : ℂ)) ≠ 0 := by
+    simp only [ne_eq, mul_eq_zero, Complex.I_ne_zero, false_or]
+    exact_mod_cast hs
+  have hinv := yosidaFactor_apply_of_mem hsa hcl hs x
+  have hlin : yosidaFactor hsa hcl hs (x : E)
+      - (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) = (x : E) := by
+    rw [← map_smul, ← map_sub]
+    exact hinv
+  have hexp : yosidaFactor hsa hcl hs (x : E)
+      = (x : E) + (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) :=
+    sub_eq_iff_eq_add.mp hlin
+  have hkey : yosidaFactor hsa hcl hs (x : E) - (x : E)
+      = (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) := by
+    rw [hexp]; abel
+  rw [yosidaApprox_apply, hkey, smul_smul, inv_mul_cancel₀ hne, one_smul]
+
+/-- **Step 5c: `A_s → A` on the domain**, with the rate inherited from step 4.
+
+A corollary, not a new argument. -/
+theorem exists_delta_norm_yosidaApprox_sub_le (hsa : IsSelfAdjoint A)
+    (hcl : A.IsClosed) (x : A.domain) {ε : ℝ} (hε : 0 < ε) :
+    ∃ δ > 0, ∀ {s : ℝ} (hs : s ≠ 0), |s| < δ →
+      ‖yosidaApprox hsa hcl hs (x : E) - A x‖ < ε := by
+  obtain ⟨δ, hδpos, hδ⟩ :=
+    exists_delta_norm_yosidaFactor_sub_self_lt hsa hcl (A x) hε
+  refine ⟨δ, hδpos, ?_⟩
+  intro s hs hsδ
+  rw [yosidaApprox_eq_of_mem hsa hcl hs x]
+  exact hδ hs hsδ
+
+#print axioms yosidaApprox_apply
+#print axioms norm_yosidaApprox_apply_le
+#print axioms yosidaApprox_eq_of_mem
+#print axioms exists_delta_norm_yosidaApprox_sub_le
 
 end Closed
 
