@@ -298,10 +298,42 @@ shifted `LinearPMap`, is what made `Submodule.orthogonal_eq_bot_iff` and then
 `LinearEquiv.ofBijective` apply.  The same choice paid twice, and it is why
 #29624's `inverseLM` turned out not to be needed.
 
-Still open: the pullback.  `A = i(1 + U)(1 - U)⁻¹` recovers `A` from `U`, and
-`cayley_eq_self_imp_zero` is its precondition; the difficulty moves to the
-pullback function being unbounded near `z = 1`.  Then Stone, the spectrum
-condition, and the `2π`.
+**The pullback, and Stone — parked.**
+
+`range_sub_cayley` shows `range (1 - U) = A.domain`, so recovering `A` from
+`U` is algebraic.  The bounded calculus `fcalc` exists and commutes with `A`.
+But the Cayley pullback of `e^{itx}` has different limits at the two ends of
+the line, so `e^{itA}` is **not** in that calculus and Stone's theorem cannot
+be read off it.
+
+Stone was then started by the resolvent route, and stopped part-way:
+
+| step | result | status |
+| --- | --- | --- |
+| 1 | `norm_yosidaFactor_apply_le`: `(I - isA)⁻¹` is a contraction | done |
+| 2 | `norm_yosidaPow_apply_le`: so are its powers, uniformly | done |
+| 3 | `norm_yosidaFactor_sub_self_le`: `‖R_s x - x‖ ≤ \|s\|‖A x‖` on the domain | done |
+| 4 | `exists_delta_norm_yosidaFactor_sub_self_lt`: `R_s → 1` strongly | done |
+| 5a | `norm_pow_apply_sub_pow_apply_le`: telescoping for commuting contractions | done |
+| 5b | `resolventCLM_commute`, from the first resolvent identity | done |
+| 5c | `yosidaApprox`: `A_s = (R_s - 1)/(is)` is bounded, `A_s → A` on the domain | done |
+| 6 | `exp (it A_s)` by the bounded power series | **not started** |
+| 7 | its unitarity — needs `A_s` self-adjoint, which is unchecked | **not started** |
+| 8 | convergence as `s → 0`, and the group law | **not started** |
+
+Every listed step is a proved theorem; the theorem named Stone is not.  It is
+parked because it gates nothing currently in reach: it is only needed for
+`Δ^{it}` with `Δ` unbounded, which first needs infinite-dimensional
+Tomita–Takesaki.
+
+**The causal order and a concrete net.**
+
+`CausalOrder.lean` defines `x ≼ y` on Minkowski space as `y - x` in the closed
+future cone and proves it a partial order (`causalPartialOrder`), with
+Alexandrov intervals and `segment_subset_interval` showing local finiteness
+fails in the continuum.  `WedgeNet.lean` instantiates `CGMA` on the two
+wedges with the geometric reflection as the involution, and packages
+Borchers' containment `W + ℓ ⊆ W` as `WedgeTranslation`.
 
 ## Building
 
