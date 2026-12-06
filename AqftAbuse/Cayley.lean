@@ -1,0 +1,896 @@
+/-
+# The fundamental estimate behind the Cayley transform
+
+L3 — Stone's theorem, the spectrum condition, the modular flow as a boost —
+all hang off the spectral theorem for *unbounded* self-adjoint operators.  The
+direct route to that needs projection-valued measures, and mathlib has **zero**
+files mentioning them.
+
+The classical route avoids them.  The Cayley transform
+
+  `U = (A - i)(A + i)⁻¹`
+
+sends an unbounded self-adjoint `A` to a **unitary**, where mathlib's
+continuous functional calculus already works.  Nothing in mathlib builds it —
+every `Cayley` there is a Cayley graph or Cayley–Hamilton — but the foundation
+it rests on does exist: `LinearPMap` with adjoints, self-adjointness, closed
+operators and dense domains.
+
+This file proves the estimate that makes the transform work:
+
+  `‖A x + i x‖² = ‖A x‖² + ‖x‖² = ‖A x - i x‖²`
+
+for symmetric `A`.  Three things follow immediately — `A ± i` is injective, its
+inverse is a contraction, and `A - i` and `A + i` have *equal* norms pointwise,
+which is exactly the isometry the Cayley transform needs.
+
+What makes this cheap is that the cross terms cancel for a purely algebraic
+reason: `⟪A x, x⟫` is real by symmetry, so `re ⟪A x, i x⟫ = 0`.  No spectral
+theory, no completeness, no domain analysis.  Symmetry is stated pointwise as a
+hypothesis rather than taken through `LinearPMap.IsSelfAdjoint`, so the result
+applies to any symmetric operator on any domain.
+-/
+
+import Mathlib.Analysis.InnerProductSpace.LinearPMap
+
+namespace Cayley
+
+open RCLike ComplexConjugate
+
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+
+local notation "⟪" x ", " y "⟫" => @inner ℂ _ _ x y
+
+/-- Symmetry, stated pointwise on whatever the operator's domain is. -/
+def Symmetric (D : Type*) (incl : D → E) (A : D → E) : Prop :=
+  ∀ x y : D, ⟪A x, incl y⟫ = ⟪incl x, A y⟫
+
+variable {D : Type*} {incl A : D → E}
+
+/-- **`⟪A x, x⟫` is real.**  Symmetry makes it its own conjugate. -/
+theorem inner_self_conj (h : Symmetric D incl A) (x : D) :
+    conj ⟪A x, incl x⟫ = ⟪A x, incl x⟫ := by
+  rw [inner_conj_symm]
+  exact (h x x).symm
+
+/-- Hence its imaginary part vanishes. -/
+theorem im_inner_self (h : Symmetric D incl A) (x : D) :
+    (⟪A x, incl x⟫ : ℂ).im = 0 :=
+  Complex.conj_eq_iff_im.mp (inner_self_conj h x)
+
+/-- **The cross term vanishes.**  `re ⟪A x, i x⟫ = -im ⟪A x, x⟫ = 0`, which is
+the whole reason the estimate below is cheap: no spectral theory, no
+completeness, just symmetry. -/
+theorem re_inner_smul_I (h : Symmetric D incl A) (x : D) :
+    RCLike.re ⟪A x, (Complex.I • incl x)⟫ = 0 := by
+  have him := im_inner_self h x
+  rw [inner_smul_right]
+  show (Complex.I * ⟪A x, incl x⟫).re = 0
+  rw [Complex.mul_re, Complex.I_re, Complex.I_im, him]
+  ring
+
+/-- `‖i x‖ = ‖x‖`. -/
+theorem norm_smul_I (v : E) : ‖Complex.I • v‖ = ‖v‖ := by
+  rw [norm_smul, Complex.norm_I, one_mul]
+
+/-- **The fundamental estimate, `+i` side**: `‖A x + i x‖² = ‖A x‖² + ‖x‖²`. -/
+theorem norm_add_I_sq (h : Symmetric D incl A) (x : D) :
+    ‖A x + Complex.I • incl x‖ ^ 2 = ‖A x‖ ^ 2 + ‖incl x‖ ^ 2 := by
+  rw [@norm_add_sq ℂ, re_inner_smul_I h x, norm_smul_I]
+  ring
+
+/-- **The fundamental estimate, `-i` side**: the same value.  The sign of the
+cross term is irrelevant because the cross term is zero. -/
+theorem norm_sub_I_sq (h : Symmetric D incl A) (x : D) :
+    ‖A x - Complex.I • incl x‖ ^ 2 = ‖A x‖ ^ 2 + ‖incl x‖ ^ 2 := by
+  rw [@norm_sub_sq ℂ, re_inner_smul_I h x, norm_smul_I]
+  ring
+
+/-- **The Cayley transform is isometric.**
+
+`‖(A - i)x‖ = ‖(A + i)x‖`, because both compute `‖A x‖² + ‖x‖²`.  This is what
+makes `U = (A - i)(A + i)⁻¹` a well-defined isometry on the range of `A + i`,
+and it is the step the whole Cayley route rests on. -/
+theorem norm_sub_I_eq_norm_add_I (h : Symmetric D incl A) (x : D) :
+    ‖A x - Complex.I • incl x‖ = ‖A x + Complex.I • incl x‖ := by
+  have ha := norm_nonneg (A x - Complex.I • incl x)
+  have hb := norm_nonneg (A x + Complex.I • incl x)
+  rw [← Real.sqrt_sq ha, ← Real.sqrt_sq hb, norm_sub_I_sq h x, norm_add_I_sq h x]
+
+/-- **`A + i` is bounded below**: `‖x‖ ≤ ‖(A + i)x‖`.
+
+So `A + i` is injective and its inverse is a contraction — and none of that
+needed completeness or a closed domain. -/
+theorem norm_le_norm_add_I (h : Symmetric D incl A) (x : D) :
+    ‖incl x‖ ≤ ‖A x + Complex.I • incl x‖ := by
+  have hsq := norm_add_I_sq h x
+  nlinarith [norm_nonneg (A x), norm_nonneg (incl x),
+    norm_nonneg (A x + Complex.I • incl x)]
+
+/-- And likewise for `A - i`, by the isometry. -/
+theorem norm_le_norm_sub_I (h : Symmetric D incl A) (x : D) :
+    ‖incl x‖ ≤ ‖A x - Complex.I • incl x‖ := by
+  rw [norm_sub_I_eq_norm_add_I h x]
+  exact norm_le_norm_add_I h x
+
+/-! ## The general estimate at any non-real `z`
+
+Everything above was done at `z = ±i`.  The argument never used anything about
+`i` beyond `Re i = 0` and `Im i ≠ 0`, and here is the statement that makes that
+explicit:
+
+  `‖(A - z)x‖² = ‖(A - Re z)x‖² + (Im z)² ‖x‖²`
+
+for symmetric `A` and **any** `z : ℂ`.  The cross term dies for the same reason
+as before — `⟪A x - (Re z)·x, x⟫` is real, because `A` is symmetric and `Re z`
+is — so the real and imaginary shifts simply do not interact.
+
+Three things follow at once, and each generalises a theorem proved separately
+above:
+
+* `|Im z|·‖x‖ ≤ ‖(A - z)x‖`, so `A - z` is bounded below whenever `z` is
+  non-real.  At `z = ∓i` this is `norm_le_norm_add_I`.
+* `‖(A - z̄)x‖ = ‖(A - z)x‖`, since conjugation flips `Im z` and the estimate
+  sees only its square.  At `z = i` this is `norm_sub_I_eq_norm_add_I`, the
+  isometry the Cayley transform rests on.
+* `‖(A - Re z)x‖ ≤ ‖(A - z)x‖`, the `A`-side domination.
+
+So the `±i` pair was never two cases: it is one estimate evaluated at `z` and
+`z̄`.  Migrating the surjectivity argument to general `z` is mechanical and is
+*not* done here — what is done is the analytic content it would rest on. -/
+
+/-- `⟪A x - r·x, x⟫` is real for real `r`: the shifted operator is still
+symmetric. -/
+theorem im_inner_sub_reSmul (h : Symmetric D incl A) (r : ℝ) (x : D) :
+    (⟪A x - (r : ℂ) • incl x, incl x⟫ : ℂ).im = 0 := by
+  rw [inner_sub_left, inner_smul_left, Complex.sub_im, Complex.mul_im,
+    inner_self_eq_norm_sq_to_K, im_inner_self h x]
+  simp [Complex.conj_ofReal, ← Complex.ofReal_pow]
+
+/-- The cross term between a real shift and the imaginary part vanishes. -/
+theorem re_inner_reSmul_imSmul (h : Symmetric D incl A) (r t : ℝ) (x : D) :
+    RCLike.re ⟪A x - (r : ℂ) • incl x, ((t : ℂ) * Complex.I) • incl x⟫ = 0 := by
+  have him := im_inner_sub_reSmul h r x
+  rw [inner_smul_right]
+  show (((t : ℂ) * Complex.I) * ⟪A x - (r : ℂ) • incl x, incl x⟫).re = 0
+  rw [Complex.mul_re, Complex.mul_re, Complex.mul_im]
+  simp only [Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im,
+    mul_zero, mul_one, zero_mul, sub_zero, zero_sub, add_zero]
+  rw [him]
+  ring
+
+/-- **The general estimate.**  Real and imaginary shifts do not interact. -/
+theorem norm_sub_smul_sq (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - z • incl x‖ ^ 2
+      = ‖A x - (z.re : ℂ) • incl x‖ ^ 2 + z.im ^ 2 * ‖incl x‖ ^ 2 := by
+  have hdecomp : A x - z • incl x
+      = (A x - (z.re : ℂ) • incl x) - ((z.im : ℂ) * Complex.I) • incl x := by
+    rw [sub_sub, ← add_smul]
+    congr 2
+    exact (Complex.re_add_im z).symm
+  have hn : ‖((z.im : ℂ) * Complex.I) • incl x‖ = |z.im| * ‖incl x‖ := by
+    rw [norm_smul, norm_mul, Complex.norm_I, mul_one, Complex.norm_real]
+    simp
+  rw [hdecomp, @norm_sub_sq ℂ, re_inner_reSmul_imSmul h z.re z.im x, hn]
+  rw [mul_pow, sq_abs]
+  ring
+
+/-- **`A - z` is bounded below for non-real `z`.**  Generalises
+`norm_le_norm_add_I`. -/
+theorem abs_im_mul_norm_le (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    |z.im| * ‖incl x‖ ≤ ‖A x - z • incl x‖ := by
+  have hsq := norm_sub_smul_sq h z x
+  have h1 := norm_nonneg (A x - (z.re : ℂ) • incl x)
+  have h2 := norm_nonneg (incl x)
+  have h3 := norm_nonneg (A x - z • incl x)
+  nlinarith [sq_abs z.im, abs_nonneg z.im]
+
+/-- **The `A`-side domination.** -/
+theorem norm_sub_reSmul_le (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - (z.re : ℂ) • incl x‖ ≤ ‖A x - z • incl x‖ := by
+  have hsq := norm_sub_smul_sq h z x
+  nlinarith [norm_nonneg (A x - (z.re : ℂ) • incl x), norm_nonneg (incl x),
+    norm_nonneg (A x - z • incl x), sq_nonneg z.im]
+
+/-- **The conjugate isometry.**
+
+`‖(A - z̄)x‖ = ‖(A - z)x‖`: conjugation flips `Im z`, and the estimate sees only
+its square.  At `z = i` this is exactly the isometry the Cayley transform rests
+on, so the `±i` pair was never two cases. -/
+theorem norm_sub_conj_smul_eq (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - (starRingEnd ℂ z) • incl x‖ = ‖A x - z • incl x‖ := by
+  have ha := norm_nonneg (A x - (starRingEnd ℂ z) • incl x)
+  have hb := norm_nonneg (A x - z • incl x)
+  rw [← Real.sqrt_sq ha, ← Real.sqrt_sq hb, norm_sub_smul_sq h _ x,
+    norm_sub_smul_sq h z x]
+  simp
+
+#print axioms im_inner_sub_reSmul
+#print axioms re_inner_reSmul_imSmul
+#print axioms norm_sub_smul_sq
+#print axioms abs_im_mul_norm_le
+#print axioms norm_sub_reSmul_le
+#print axioms norm_sub_conj_smul_eq
+
+/-! ## Instantiation on `LinearPMap`, and where the analysis begins
+
+Everything above is pointwise and needs no linear structure, which is why it
+was cheap.  Going further does need linearity: `A + i` being *injective* (not
+merely bounded below at each point) is a statement about `A(x - y)`.
+
+`LinearPMap` supplies exactly that — `map_sub`, `map_zero`, and a `CoeFun` on
+the domain submodule — so the estimate transfers with no cast fighting.
+
+Where this stops is `A ± i` being **surjective**, and the stopping point is
+honest rather than tactical.  The classical argument needs (i) `ran(A + i)`
+closed, which needs `A` closed *and* `E` complete, and (ii)
+`ran(A + i)^⊥ = ker(A† - i) = 0`, which needs `A† = A` and so the adjoint
+domain machinery.  Step (ii) is exactly where **self-adjoint** stops meaning
+**symmetric**: a merely symmetric operator can have `ran(A + i) ≠ E`, and the
+dimension of the defect is its *deficiency index*.  mathlib has nothing on
+deficiency indices — `deficiency` appears in one unrelated file — so that is
+the next thing to build, not the next thing to invoke. -/
+
+section PMap
+
+variable (A : E →ₗ.[ℂ] E)
+
+/-- Symmetry for a partially defined operator, in the form the estimate wants. -/
+def PMapSymmetric : Prop := ∀ x y : A.domain, ⟪A x, (y : E)⟫ = ⟪(x : E), A y⟫
+
+variable {A}
+
+/-- A symmetric `LinearPMap` satisfies the pointwise `Symmetric` used above,
+with the submodule inclusion as `incl`. -/
+theorem pmapSymmetric_toSymmetric (h : PMapSymmetric A) :
+    Symmetric A.domain (fun x : A.domain => (x : E)) (fun x : A.domain => A x) := h
+
+/-- **The estimate, on a `LinearPMap`.** -/
+theorem pmap_norm_add_I_sq (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x + Complex.I • (x : E)‖ ^ 2 = ‖A x‖ ^ 2 + ‖(x : E)‖ ^ 2 :=
+  norm_add_I_sq (pmapSymmetric_toSymmetric h) x
+
+theorem pmap_norm_le_norm_add_I (h : PMapSymmetric A) (x : A.domain) :
+    ‖(x : E)‖ ≤ ‖A x + Complex.I • (x : E)‖ :=
+  norm_le_norm_add_I (pmapSymmetric_toSymmetric h) x
+
+/-- **`A + i` is injective.**  Here linearity finally matters: the estimate is
+applied to `x - y`. -/
+theorem add_I_injective (h : PMapSymmetric A) {x y : A.domain}
+    (hxy : A x + Complex.I • (x : E) = A y + Complex.I • (y : E)) : x = y := by
+  have hz : A (x - y) + Complex.I • ((x - y : A.domain) : E) = 0 := by
+    rw [A.map_sub, Submodule.coe_sub, smul_sub]
+    rw [sub_add_sub_comm, hxy, sub_self]
+  have hle := pmap_norm_le_norm_add_I h (x - y)
+  rw [hz, norm_zero] at hle
+  have : ((x - y : A.domain) : E) = 0 := norm_le_zero_iff.mp hle
+  rw [Submodule.coe_sub, sub_eq_zero] at this
+  exact Subtype.ext this
+
+/-- **`A - i` is injective** too, by the isometry. -/
+theorem sub_I_injective (h : PMapSymmetric A) {x y : A.domain}
+    (hxy : A x - Complex.I • (x : E) = A y - Complex.I • (y : E)) : x = y := by
+  have hz : A (x - y) - Complex.I • ((x - y : A.domain) : E) = 0 := by
+    rw [A.map_sub, Submodule.coe_sub, smul_sub]
+    rw [sub_sub_sub_comm, hxy, sub_self]
+  have hle := norm_le_norm_sub_I (pmapSymmetric_toSymmetric h) (x - y)
+  rw [hz, norm_zero] at hle
+  have : ((x - y : A.domain) : E) = 0 := norm_le_zero_iff.mp hle
+  rw [Submodule.coe_sub, sub_eq_zero] at this
+  exact Subtype.ext this
+
+/-- **The Cayley transform, where it is defined.**
+
+`U` sends `(A + i)x` to `(A - i)x`.  `add_I_injective` makes that a function on
+`ran(A + i)` and `norm_sub_I_eq_norm_add_I` makes it an isometry.  What is *not*
+available is `ran(A + i) = E`; see the discussion above. -/
+theorem cayley_isometric (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x - Complex.I • (x : E)‖ = ‖A x + Complex.I • (x : E)‖ :=
+  norm_sub_I_eq_norm_add_I (pmapSymmetric_toSymmetric h) x
+
+/-! ## The orthogonality step
+
+`ran(A + i) = E` splits classically into *dense* and *closed*.  Density is the
+algebraic half and it is done here; closedness needs completeness and is not.
+
+The argument: suppose `y ⊥ ran(A + i)`.  Then `⟪y, A x⟫ = -i⟪y, x⟫` for every
+`x` in the domain, and since `⟪i·y, x⟫ = conj(i)⟪y, x⟫ = -i⟪y, x⟫`, the vector
+`i·y` is a formal adjoint value for `y`.  Self-adjointness then puts `y` *in
+the domain* with `A y = i·y`, so `(A - i)y = 0`, and the estimate kills it.
+
+Self-adjointness is used in exactly one place and in exactly one form: anything
+carrying a formal adjoint value lies in the domain, and `A` takes that value
+there.  That is what `A† = A` says once the adjoint construction is unfolded.
+It is stated as `PMapSelfAdjointAt` rather than derived from
+`LinearPMap.IsSelfAdjoint`; the derivation is a bridge across
+`A†.domain = A.domain` and is **not done here**. -/
+
+/-- The content of `A† = A`, in the form the argument consumes: a vector with a
+formal adjoint value is in the domain, and `A` attains that value on it. -/
+def PMapSelfAdjointAt (A : E →ₗ.[ℂ] E) : Prop :=
+  ∀ y w : E, (∀ x : A.domain, ⟪w, (x : E)⟫ = ⟪y, A x⟫) →
+    ∃ hy : y ∈ A.domain, A ⟨y, hy⟩ = w
+
+/-- **`i·y` is a formal adjoint value for a vector orthogonal to the range.** -/
+theorem formalAdjoint_of_orthogonal {y : E}
+    (hy : ∀ x : A.domain, ⟪y, A x + Complex.I • (x : E)⟫ = 0) :
+    ∀ x : A.domain, ⟪Complex.I • y, (x : E)⟫ = ⟪y, A x⟫ := by
+  intro x
+  have h := hy x
+  rw [inner_add_right, inner_smul_right] at h
+  rw [inner_smul_left, Complex.conj_I]
+  linear_combination -h
+
+/-- **The range of `A + i` has trivial orthogonal complement**, hence is dense.
+
+Self-adjointness enters once, to move `y` into the domain; everything after is
+the estimate from the top of the file. -/
+theorem eq_zero_of_orthogonal_range (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    {y : E} (hy : ∀ x : A.domain, ⟪y, A x + Complex.I • (x : E)⟫ = 0) : y = 0 := by
+  obtain ⟨hmem, hval⟩ := hsa y (Complex.I • y) (formalAdjoint_of_orthogonal hy)
+  have hzero : A (⟨y, hmem⟩ : A.domain)
+      - Complex.I • ((⟨y, hmem⟩ : A.domain) : E) = 0 := by
+    rw [hval]; simp
+  have hle := norm_le_norm_sub_I (pmapSymmetric_toSymmetric h) (⟨y, hmem⟩ : A.domain)
+  rw [hzero, norm_zero] at hle
+  exact norm_le_zero_iff.mp hle
+
+#print axioms formalAdjoint_of_orthogonal
+#print axioms eq_zero_of_orthogonal_range
+
+/-! ## Toward closed range: the Cauchy transfer
+
+`ran(A + i) = E` needs *dense* (done above) and *closed*.  The closed half runs:
+if `(A + i)xₙ → y` then `xₙ` is Cauchy because `A + i` is bounded below, so
+`xₙ → x` by completeness, and `A xₙ → y - i x` as well; closedness of `A` then
+puts `x` in the domain with `(A + i)x = y`.
+
+Two of those steps are the estimate and are proved here — `A + i` dominates
+*both* `‖x‖` and `‖A x‖`, so a Cauchy image sequence forces `xₙ` **and** `A xₙ`
+Cauchy.  That is the engine; the assembly needs `E` complete and `A.IsClosed`
+and is not done.
+
+The target to aim at is `mathlib4` PR #29624's shape,
+`Function.Bijective (z • LinearMap.id +ᵥ -A)` — i.e. `i ∈ A.resolventSet`.
+That PR supplies `inverseLM` and the resolvent identities *given* bijectivity,
+so phrasing the conclusion its way means the inverse comes for free when it
+lands.  Notably its author built the scaffolding and stopped at exactly this
+step too. -/
+
+/-- `A + i` also dominates `‖A x‖`, not only `‖x‖`. -/
+theorem norm_apply_le_norm_add_I (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x‖ ≤ ‖A x + Complex.I • (x : E)‖ := by
+  have hsq := pmap_norm_add_I_sq h x
+  nlinarith [norm_nonneg (A x), norm_nonneg ((x : E)),
+    norm_nonneg (A x + Complex.I • (x : E))]
+
+/-- The difference of two `(A + i)` values, rearranged. -/
+theorem add_I_sub (x y : A.domain) :
+    A (x - y) + Complex.I • ((x - y : A.domain) : E)
+      = (A x + Complex.I • (x : E)) - (A y + Complex.I • (y : E)) := by
+  rw [A.map_sub, Submodule.coe_sub, smul_sub]
+  abel
+
+/-- **The distance on the domain is dominated by the distance on the image.** -/
+theorem dist_le_dist_add_I (h : PMapSymmetric A) (x y : A.domain) :
+    dist ((x : E)) ((y : E))
+      ≤ dist (A x + Complex.I • (x : E)) (A y + Complex.I • (y : E)) := by
+  rw [dist_eq_norm, dist_eq_norm, ← Submodule.coe_sub, ← add_I_sub x y]
+  exact pmap_norm_le_norm_add_I h (x - y)
+
+/-- And likewise for the `A`-values. -/
+theorem dist_apply_le_dist_add_I (h : PMapSymmetric A) (x y : A.domain) :
+    dist (A x) (A y)
+      ≤ dist (A x + Complex.I • (x : E)) (A y + Complex.I • (y : E)) := by
+  rw [dist_eq_norm, dist_eq_norm, ← A.map_sub, ← add_I_sub x y]
+  exact norm_apply_le_norm_add_I h (x - y)
+
+/-- **Cauchy transfer, on the domain.**  If the images are Cauchy so are the
+points — this is where boundedness below becomes a topological statement. -/
+theorem cauchySeq_of_cauchySeq_add_I (h : PMapSymmetric A) {x : ℕ → A.domain}
+    (hc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E))) :
+    CauchySeq fun n => ((x n : E)) := by
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc ε hε
+  exact ⟨N, fun m hm n hn => lt_of_le_of_lt (dist_le_dist_add_I h (x m) (x n)) (hN m hm n hn)⟩
+
+/-- **Cauchy transfer, on the values.**  The same bound gives `A xₙ` Cauchy,
+which is the other half of what closedness of `A` consumes. -/
+theorem cauchySeq_apply_of_cauchySeq_add_I (h : PMapSymmetric A) {x : ℕ → A.domain}
+    (hc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E))) :
+    CauchySeq fun n => A (x n) := by
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc ε hε
+  exact ⟨N, fun m hm n hn =>
+    lt_of_le_of_lt (dist_apply_le_dist_add_I h (x m) (x n)) (hN m hm n hn)⟩
+
+#print axioms norm_apply_le_norm_add_I
+#print axioms add_I_sub
+#print axioms dist_le_dist_add_I
+#print axioms dist_apply_le_dist_add_I
+#print axioms cauchySeq_of_cauchySeq_add_I
+#print axioms cauchySeq_apply_of_cauchySeq_add_I
+
+/-! ## New ground: the range is closed, and `A + i` is surjective
+
+Nothing beyond this point exists in mathlib, and an extended search found no
+formalisation of it in Isabelle or Coq either.
+
+`isClosed_rangeAddI` is the first genuinely topological proof here.  Given
+`(A + i)xₙ → p`, the Cauchy transfer makes `xₙ` and `A xₙ` Cauchy, completeness
+converges them to `x₀` and `v`, the pairs `(xₙ, A xₙ)` lie in the graph, and
+closedness of `A` puts `(x₀, v)` there too — so `x₀` is in the domain with
+`A x₀ = v` and `p = (A + i)x₀`.
+
+`surjective_addI` then combines it with the density step: a closed submodule of
+a complete space has an orthogonal projection, so trivial complement forces it
+to be everything.  The range is carried as a `Submodule` rather than a `Set`
+precisely so that machinery applies. -/
+
+section Closed
+
+variable [CompleteSpace E]
+
+/-- `A + i` as an honest linear map on the domain. -/
+noncomputable def addIMap (A : E →ₗ.[ℂ] E) : A.domain →ₗ[ℂ] E :=
+  A.toFun + Complex.I • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem addIMap_apply (x : A.domain) :
+    addIMap A x = A x + Complex.I • (x : E) := rfl
+
+/-- The range of `A + i`, as a submodule. -/
+noncomputable def rangeAddI (A : E →ₗ.[ℂ] E) : Submodule ℂ E :=
+  LinearMap.range (addIMap A)
+
+/-- **The range of `A + i` is closed.**
+
+Cauchy transfer, completeness, and closedness of the graph.  The step the whole
+surjectivity argument was waiting on. -/
+theorem isClosed_rangeAddI (h : PMapSymmetric A) (hcl : A.IsClosed) :
+    IsClosed ((rangeAddI A : Submodule ℂ E) : Set E) := by
+  have hcl' : _root_.IsClosed (A.graph : Set (E × E)) := hcl
+  rw [rangeAddI, LinearMap.coe_range]
+  refine IsSeqClosed.isClosed ?_
+  intro y p hmem hp
+  choose x hx using hmem
+  have hfe : (fun n => A (x n) + Complex.I • ((x n : E))) = y := funext hx
+  have hgc : CauchySeq fun n => A (x n) + Complex.I • ((x n : E)) := by
+    rw [hfe]; exact hp.cauchySeq
+  obtain ⟨x₀, hx₀⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_cauchySeq_add_I h hgc)
+  obtain ⟨v, hv⟩ := cauchySeq_tendsto_of_complete (cauchySeq_apply_of_cauchySeq_add_I h hgc)
+  have hpair : Filter.Tendsto (fun n => (((x n : E)), A (x n))) Filter.atTop
+      (nhds (x₀, v)) := hx₀.prodMk_nhds hv
+  have hin : (x₀, v) ∈ (A.graph : Set (E × E)) :=
+    hcl'.mem_of_tendsto hpair (Filter.Eventually.of_forall fun n => A.mem_graph (x n))
+  obtain ⟨x₀', hcoe, hval⟩ := (A.mem_graph_iff).mp hin
+  refine ⟨x₀', ?_⟩
+  have hsum : Filter.Tendsto (fun n => A (x n) + Complex.I • ((x n : E))) Filter.atTop
+      (nhds (v + Complex.I • x₀)) := hv.add (hx₀.const_smul Complex.I)
+  rw [hfe] at hsum
+  rw [addIMap_apply, hval, hcoe]
+  exact tendsto_nhds_unique hsum hp
+
+omit [CompleteSpace E] in
+/-- **The range has trivial orthogonal complement**, from the density step. -/
+theorem orthogonal_rangeAddI_eq_bot (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A) :
+    (rangeAddI A)ᗮ = ⊥ := by
+  rw [Submodule.eq_bot_iff]
+  intro y hy
+  refine eq_zero_of_orthogonal_range hsa h fun x => ?_
+  have hmem : addIMap A x ∈ rangeAddI A := ⟨x, rfl⟩
+  simpa using (Submodule.mem_orthogonal' _ _).mp hy _ hmem
+
+/-- **`A + i` is surjective.**
+
+Closed plus dense.  `HasOrthogonalProjection` comes from the range being a
+closed submodule of a complete space, and then trivial complement forces
+`range = ⊤`. -/
+theorem surjective_addI (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) :
+    Function.Surjective (addIMap A) := by
+  have hclosed := isClosed_rangeAddI h hcl
+  have : CompleteSpace (rangeAddI A) := hclosed.completeSpace_coe
+  have htop : rangeAddI A = ⊤ :=
+    Submodule.orthogonal_eq_bot_iff.mp (orthogonal_rangeAddI_eq_bot hsa h)
+  intro y
+  have : y ∈ rangeAddI A := htop ▸ Submodule.mem_top
+  exact this
+
+/-- **`A + i` is bijective**, i.e. `i` lies in the resolvent set.
+
+This is the shape mathlib4 PR #29624 wants: `Function.Bijective` of the shifted
+operator is its `resolventSet` membership, so `inverseLM` and the resolvent
+identities apply directly once that PR lands. -/
+theorem bijective_addI (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) :
+    Function.Bijective (addIMap A) := by
+  refine ⟨fun a b hab => ?_, surjective_addI hsa h hcl⟩
+  exact add_I_injective h (by simpa using hab)
+
+#print axioms addIMap_apply
+#print axioms isClosed_rangeAddI
+#print axioms orthogonal_rangeAddI_eq_bot
+#print axioms surjective_addI
+#print axioms bijective_addI
+
+/-! ### Discharging the debt
+
+`PMapSelfAdjointAt` was an *assumed* form of `A† = A`.  It is derived here, so
+everything above becomes a theorem about genuinely self-adjoint operators
+rather than about operators satisfying a condition asserted to be equivalent.
+
+The two mathlib lemmas line up exactly: `mem_adjoint_domain_of_exists` consumes
+precisely the formal-adjoint hypothesis of `PMapSelfAdjointAt`, and
+`adjoint_apply_eq` supplies the value.  All that was missing was transport along
+`A† = A`, which is one congruence lemma closed by proof irrelevance.
+
+This lives inside the `CompleteSpace` section because the `Star` instance on
+`LinearPMap` — hence `IsSelfAdjoint` itself — requires it. -/
+
+omit [CompleteSpace E] in
+/-- Transport a value along an equality of partially defined operators. -/
+private theorem apply_congr {f g : E →ₗ.[ℂ] E} (hfg : f = g) {y : E}
+    (hf : y ∈ f.domain) (hg : y ∈ g.domain) : f ⟨y, hf⟩ = g ⟨y, hg⟩ := by
+  subst hfg; rfl
+
+/-- **`A† = A` gives `PMapSelfAdjointAt`.** -/
+theorem pmapSelfAdjointAt_of_adjoint_eq (hd : Dense (A.domain : Set E))
+    (hEq : A.adjoint = A) : PMapSelfAdjointAt A := by
+  intro y w hw
+  have hmem : y ∈ A.adjoint.domain := A.mem_adjoint_domain_of_exists y ⟨w, hw⟩
+  have hval : A.adjoint ⟨y, hmem⟩ = w := LinearPMap.adjoint_apply_eq hd ⟨y, hmem⟩ hw
+  have hdom : y ∈ A.domain := hEq ▸ hmem
+  exact ⟨hdom, (apply_congr hEq hmem hdom).symm.trans hval⟩
+
+/-- **The debt, discharged.**  A self-adjoint `LinearPMap` satisfies
+`PMapSelfAdjointAt`; density comes free from `IsSelfAdjoint`. -/
+theorem pmapSelfAdjointAt_of_isSelfAdjoint (hsa : IsSelfAdjoint A) :
+    PMapSelfAdjointAt A :=
+  pmapSelfAdjointAt_of_adjoint_eq hsa.dense_domain hsa
+
+/-- A self-adjoint operator is symmetric, via the formal adjoint property. -/
+theorem pmapSymmetric_of_isSelfAdjoint (hsa : IsSelfAdjoint A) : PMapSymmetric A := by
+  intro x y
+  have hEq : A.adjoint = A := hsa
+  have hdom : (x : E) ∈ A.adjoint.domain := by rw [hEq]; exact x.2
+  have h := LinearPMap.adjoint_isFormalAdjoint (T := A) hsa.dense_domain
+    ⟨(x : E), hdom⟩ y
+  rwa [apply_congr hEq hdom x.2] at h
+
+/-- **`A + i` is bijective for a self-adjoint closed operator.**
+
+The unconditional statement: `i ∈ A.resolventSet` in PR #29624's sense, with no
+assumed stand-in for self-adjointness. -/
+theorem bijective_addI_of_isSelfAdjoint (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Bijective (addIMap A) :=
+  bijective_addI (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl
+
+#print axioms pmapSelfAdjointAt_of_adjoint_eq
+#print axioms pmapSelfAdjointAt_of_isSelfAdjoint
+#print axioms pmapSymmetric_of_isSelfAdjoint
+#print axioms bijective_addI_of_isSelfAdjoint
+
+/-! ### The Cayley transform itself
+
+No vendoring needed after all.  Because `addIMap` was defined as a genuine
+`LinearMap` on the domain submodule rather than as a shifted `LinearPMap`,
+`LinearEquiv.ofBijective` from mathlib *core* inverts it — PR #29624's
+`inverseLM` would only have been necessary had the shift stayed inside
+`LinearPMap`.
+
+  `U = (A - i) ∘ (A + i)⁻¹`
+
+and `U` is an **isometry** of `E`, directly from `‖(A - i)x‖ = ‖(A + i)x‖`:
+every `y` is `(A + i)x` for a unique `x`, and `U` sends it to `(A - i)x`, which
+has the same norm.
+
+What is *not* here is surjectivity of `U`, hence unitarity.  That needs
+`ran(A - i) = E`, i.e. the closed-plus-dense argument run again at `-i`.
+Rather than duplicate it, the honest fix is to generalise the whole argument to
+any `z` with `Im z ≠ 0`, which gives both signs at once; that refactor is noted
+and not done. -/
+
+/-- `A - i` as a linear map on the domain. -/
+noncomputable def subIMap (A : E →ₗ.[ℂ] E) : A.domain →ₗ[ℂ] E :=
+  A.toFun - Complex.I • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem subIMap_apply (x : A.domain) :
+    subIMap A x = A x - Complex.I • (x : E) := rfl
+
+/-- `A + i` as a linear equivalence, from bijectivity. -/
+noncomputable def addIEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    A.domain ≃ₗ[ℂ] E :=
+  LinearEquiv.ofBijective (addIMap A) (bijective_addI_of_isSelfAdjoint hsa hcl)
+
+@[simp] theorem addIEquiv_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    (x : A.domain) : addIEquiv hsa hcl x = A x + Complex.I • (x : E) := rfl
+
+/-- **The Cayley transform** `U = (A - i)(A + i)⁻¹`. -/
+noncomputable def cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) : E →ₗ[ℂ] E :=
+  (subIMap A).comp (addIEquiv hsa hcl).symm.toLinearMap
+
+/-- **The defining property**: `U (A + i)x = (A - i)x`. -/
+theorem cayley_addIMap (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (x : A.domain) :
+    cayley hsa hcl (A x + Complex.I • (x : E)) = A x - Complex.I • (x : E) := by
+  have h : (addIEquiv hsa hcl).symm (A x + Complex.I • (x : E)) = x := by
+    rw [← addIEquiv_apply hsa hcl x, LinearEquiv.symm_apply_apply]
+  simp only [cayley, LinearMap.comp_apply, LinearEquiv.coe_coe, h, subIMap_apply]
+
+/-- **The Cayley transform is an isometry.** -/
+theorem norm_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    ‖cayley hsa hcl y‖ = ‖y‖ := by
+  set x := (addIEquiv hsa hcl).symm y with hx
+  have hy : A x + Complex.I • (x : E) = y := by
+    rw [← addIEquiv_apply hsa hcl x, hx, LinearEquiv.apply_symm_apply]
+  rw [← hy, cayley_addIMap hsa hcl x]
+  exact cayley_isometric (pmapSymmetric_of_isSelfAdjoint hsa) x
+
+/-- Packaged as a `LinearIsometry`. -/
+noncomputable def cayleyIsometry (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    E →ₗᵢ[ℂ] E where
+  toLinearMap := cayley hsa hcl
+  norm_map' := norm_cayley hsa hcl
+
+/-- Hence `U` is injective. -/
+theorem cayley_injective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Injective (cayley hsa hcl) :=
+  (cayleyIsometry hsa hcl).injective
+
+#print axioms subIMap_apply
+#print axioms cayley_addIMap
+#print axioms norm_cayley
+#print axioms cayley_injective
+
+/-! ### Migration to general `z`, and unitarity
+
+Everything from the Cauchy transfer through bijectivity, restated at any `z`
+with `Im z ≠ 0`.  Two simplifications fall out of doing it generally rather
+than twice:
+
+* the `A`-side Cauchy sequence needs no second estimate — `A x = (A - z)x + z·x`
+  is a sum of two Cauchy sequences;
+* the orthogonality step lands on `A y = z̄·y`, so it is the bound **at `z̄`**
+  that finishes it.  At `z = ∓i` that is why the two signs kept appearing
+  together.
+
+Surjectivity at `z = i` is exactly what the Cayley transform was missing, so
+`U` becomes unitary. -/
+
+/-- `A - z` as a linear map on the domain. -/
+noncomputable def subZMap (A : E →ₗ.[ℂ] E) (z : ℂ) : A.domain →ₗ[ℂ] E :=
+  A.toFun - z • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem subZMap_apply (z : ℂ) (x : A.domain) :
+    subZMap A z x = A x - z • (x : E) := rfl
+
+/-- Its range, as a submodule. -/
+noncomputable def rangeSubZ (A : E →ₗ.[ℂ] E) (z : ℂ) : Submodule ℂ E :=
+  LinearMap.range (subZMap A z)
+
+omit [CompleteSpace E] in
+/-- **Cauchy transfer at general `z`.** -/
+theorem cauchySeq_of_cauchySeq_subZ (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0)
+    {x : ℕ → A.domain} (hc : CauchySeq fun n => subZMap A z (x n)) :
+    CauchySeq fun n => ((x n : E)) := by
+  have hcpos : 0 < |z.im| := abs_pos.mpr hz
+  rw [Metric.cauchySeq_iff] at hc ⊢
+  intro ε hε
+  obtain ⟨N, hN⟩ := hc (ε * |z.im|) (by positivity)
+  refine ⟨N, fun m hm n hn => ?_⟩
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) z (x m - x n)
+  have hthis := hN m hm n hn
+  rw [dist_eq_norm, ← map_sub] at hthis
+  rw [dist_eq_norm, ← Submodule.coe_sub]
+  simp only [subZMap_apply] at hb hthis
+  nlinarith [hb, hthis, hcpos]
+
+omit [CompleteSpace E] in
+/-- And on the values — no second estimate, since `A x = (A - z)x + z·x`. -/
+theorem cauchySeq_apply_of_cauchySeq_subZ (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0)
+    {x : ℕ → A.domain} (hc : CauchySeq fun n => subZMap A z (x n)) :
+    CauchySeq fun n => A (x n) := by
+  have hxc := cauchySeq_of_cauchySeq_subZ h hz hc
+  have hsplit : (fun n => A (x n))
+      = fun n => subZMap A z (x n) + z • ((x n : E)) := by
+    funext n; simp
+  rw [hsplit]
+  exact hc.add ((uniformContinuous_const_smul z).comp_cauchySeq hxc)
+
+/-- **The range of `A - z` is closed.** -/
+theorem isClosed_rangeSubZ (h : PMapSymmetric A) (hcl : A.IsClosed) {z : ℂ}
+    (hz : z.im ≠ 0) : IsClosed ((rangeSubZ A z : Submodule ℂ E) : Set E) := by
+  have hcl' : _root_.IsClosed (A.graph : Set (E × E)) := hcl
+  rw [rangeSubZ, LinearMap.coe_range]
+  refine IsSeqClosed.isClosed ?_
+  intro y p hmem hp
+  choose x hx using hmem
+  have hfe : (fun n => subZMap A z (x n)) = y := funext hx
+  have hgc : CauchySeq fun n => subZMap A z (x n) := by rw [hfe]; exact hp.cauchySeq
+  obtain ⟨x₀, hx₀⟩ := cauchySeq_tendsto_of_complete (cauchySeq_of_cauchySeq_subZ h hz hgc)
+  obtain ⟨v, hv⟩ := cauchySeq_tendsto_of_complete
+    (cauchySeq_apply_of_cauchySeq_subZ h hz hgc)
+  have hin : (x₀, v) ∈ (A.graph : Set (E × E)) :=
+    hcl'.mem_of_tendsto (hx₀.prodMk_nhds hv)
+      (Filter.Eventually.of_forall fun n => A.mem_graph (x n))
+  obtain ⟨x₀', hcoe, hval⟩ := (A.mem_graph_iff).mp hin
+  refine ⟨x₀', ?_⟩
+  have hsum : Filter.Tendsto (fun n => subZMap A z (x n)) Filter.atTop
+      (nhds (v - z • x₀)) := by simpa using hv.sub (hx₀.const_smul z)
+  rw [hfe] at hsum
+  rw [subZMap_apply, hval, hcoe]
+  exact tendsto_nhds_unique hsum hp
+
+omit [CompleteSpace E] in
+/-- **Trivial orthogonal complement at general `z`.**
+
+The formal adjoint value is `z̄·y`, so it is the bound at `z̄` that closes it —
+which is why the two signs always travelled together. -/
+theorem eq_zero_of_orthogonal_rangeSubZ (hsa : PMapSelfAdjointAt A)
+    (h : PMapSymmetric A) {z : ℂ} (hz : z.im ≠ 0) {y : E}
+    (hy : ∀ x : A.domain, ⟪y, A x - z • (x : E)⟫ = 0) : y = 0 := by
+  have hw : ∀ x : A.domain, ⟪(starRingEnd ℂ z) • y, (x : E)⟫ = ⟪y, A x⟫ := by
+    intro x
+    have hx := hy x
+    rw [inner_sub_right, inner_smul_right] at hx
+    rw [inner_smul_left, starRingEnd_self_apply]
+    linear_combination -hx
+  obtain ⟨hmem, hval⟩ := hsa y ((starRingEnd ℂ z) • y) hw
+  have hzero : A (⟨y, hmem⟩ : A.domain)
+      - (starRingEnd ℂ z) • ((⟨y, hmem⟩ : A.domain) : E) = 0 := by
+    rw [hval]; simp
+  have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) (starRingEnd ℂ z)
+    (⟨y, hmem⟩ : A.domain)
+  rw [hzero, norm_zero] at hb
+  have hcpos : 0 < |(starRingEnd ℂ z).im| := by
+    simp only [Complex.conj_im, abs_neg]
+    exact abs_pos.mpr hz
+  have hle : ‖y‖ ≤ 0 := by nlinarith [norm_nonneg y]
+  simpa using norm_le_zero_iff.mp hle
+
+/-- **`A - z` is bijective for non-real `z`.** -/
+theorem bijective_subZ (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    (hcl : A.IsClosed) {z : ℂ} (hz : z.im ≠ 0) :
+    Function.Bijective (subZMap A z) := by
+  have hclosed := isClosed_rangeSubZ h hcl hz
+  have : CompleteSpace (rangeSubZ A z) := hclosed.completeSpace_coe
+  have hperp : (rangeSubZ A z)ᗮ = ⊥ := by
+    rw [Submodule.eq_bot_iff]
+    intro w hw
+    refine eq_zero_of_orthogonal_rangeSubZ hsa h hz fun x => ?_
+    simpa using (Submodule.mem_orthogonal' _ _).mp hw _ ⟨x, rfl⟩
+  have htop : rangeSubZ A z = ⊤ := Submodule.orthogonal_eq_bot_iff.mp hperp
+  constructor
+  · intro a b hab
+    have hb := abs_im_mul_norm_le (pmapSymmetric_toSymmetric h) z (a - b)
+    have hz0 : subZMap A z (a - b) = 0 := by rw [map_sub, hab, sub_self]
+    simp only [subZMap_apply] at hb hz0
+    rw [hz0, norm_zero] at hb
+    have hcpos : 0 < |z.im| := abs_pos.mpr hz
+    have hle : ‖((a - b : A.domain) : E)‖ ≤ 0 := by
+      nlinarith [norm_nonneg (((a - b : A.domain) : E))]
+    rw [Submodule.coe_sub] at hle
+    exact Subtype.ext (sub_eq_zero.mp (norm_le_zero_iff.mp hle))
+  · intro w
+    have hm : w ∈ rangeSubZ A z := htop ▸ Submodule.mem_top
+    exact hm
+
+/-- **The Cayley transform is surjective**, from bijectivity at `z = i`. -/
+theorem cayley_surjective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Surjective (cayley hsa hcl) := by
+  intro w
+  obtain ⟨x, hx⟩ := (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl (z := Complex.I) (by simp)).2 w
+  refine ⟨A x + Complex.I • (x : E), ?_⟩
+  rw [cayley_addIMap hsa hcl x]
+  simpa using hx
+
+/-- **`U` is unitary**: an isometric bijection of `E`. -/
+theorem cayley_bijective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Bijective (cayley hsa hcl) :=
+  ⟨cayley_injective hsa hcl, cayley_surjective hsa hcl⟩
+
+#print axioms subZMap_apply
+#print axioms cauchySeq_of_cauchySeq_subZ
+#print axioms isClosed_rangeSubZ
+#print axioms eq_zero_of_orthogonal_rangeSubZ
+#print axioms bijective_subZ
+#print axioms cayley_surjective
+#print axioms cayley_bijective
+
+/-! ### Into the C⋆-algebra: `U` as a unitary element
+
+This is the first point in the whole development where mathlib's machinery is
+*consumed* rather than built toward.  `LinearIsometryEquiv.ofSurjective`
+packages `U` as an isometric equivalence, and `Unitary.linearIsometryEquiv`
+carries that to a genuine unitary element of the C⋆-algebra `E →L[ℂ] E` — where
+the continuous functional calculus lives.
+
+`cayley_eq_self_imp_zero` is the condition the *inverse* transform needs.  The
+pullback `A = i(1 + U)(1 - U)⁻¹` requires `1 - U` to be injective, equivalently
+`1 ∉` the point spectrum of `U`; and it is, because `U y = y` forces
+`(A - i)x = (A + i)x`, i.e. `2i·x = 0`. -/
+
+/-- `U` as a linear isometry equivalence. -/
+noncomputable def cayleyEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    E ≃ₗᵢ[ℂ] E :=
+  LinearIsometryEquiv.ofSurjective (cayleyIsometry hsa hcl) (cayley_surjective hsa hcl)
+
+@[simp] theorem cayleyEquiv_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    cayleyEquiv hsa hcl y = cayley hsa hcl y := by
+  simp [cayleyEquiv]
+  rfl
+
+/-- **`U` as a unitary element of `E →L[ℂ] E`.**
+
+The handover point: the continuous functional calculus applies to this. -/
+noncomputable def cayleyUnitary (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    unitary (E →L[ℂ] E) :=
+  Unitary.linearIsometryEquiv.symm (cayleyEquiv hsa hcl)
+
+/-- Being unitary, it is normal — which is the hypothesis the `ℂ`-valued
+continuous functional calculus actually asks for. -/
+theorem cayleyUnitary_isStarNormal (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    IsStarNormal ((cayleyUnitary hsa hcl : E →L[ℂ] E)) := by
+  refine ⟨?_⟩
+  show star (cayleyUnitary hsa hcl : E →L[ℂ] E) * _ = _ * star _
+  rw [(cayleyUnitary hsa hcl).2.1, (cayleyUnitary hsa hcl).2.2]
+
+/-- **`1` is not an eigenvalue of `U`.**
+
+`U y = y` forces `(A - i)x = (A + i)x`, hence `2i·x = 0`.  This is exactly the
+condition under which the inverse transform `A = i(1 + U)(1 - U)⁻¹` is defined,
+so it is the next thing the pullback will consume. -/
+theorem cayley_eq_self_imp_zero (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {y : E} (hfix : cayley hsa hcl y = y) : y = 0 := by
+  obtain ⟨x, hx⟩ := (bijective_addI_of_isSelfAdjoint hsa hcl).2 y
+  have hy : A x + Complex.I • (x : E) = y := hx
+  have hUy : A x - Complex.I • (x : E) = y := by
+    rw [← cayley_addIMap hsa hcl x, hy]; exact hfix
+  have h : A x + Complex.I • (x : E) = A x - Complex.I • (x : E) := hy.trans hUy.symm
+  have hsum : Complex.I • (x : E) + Complex.I • (x : E) = 0 := by
+    have hv : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E)) = 0 := by
+      rw [h, sub_self]
+    have hab : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E))
+        = Complex.I • (x : E) + Complex.I • (x : E) := by abel
+    rw [← hab]; exact hv
+  have hzero : (2 : ℂ) • (Complex.I • (x : E)) = 0 := by
+    rw [two_smul]; exact hsum
+  have hIx : Complex.I • (x : E) = 0 :=
+    (smul_eq_zero.mp hzero).resolve_left two_ne_zero
+  have hx0 : (x : E) = 0 :=
+    (smul_eq_zero.mp hIx).resolve_left Complex.I_ne_zero
+  have hxz : x = 0 := Subtype.ext (by simpa using hx0)
+  rw [← hy, hxz]
+  simp
+
+#print axioms cayleyEquiv_apply
+#print axioms cayleyUnitary_isStarNormal
+#print axioms cayley_eq_self_imp_zero
+
+end Closed
+
+#print axioms pmapSymmetric_toSymmetric
+#print axioms pmap_norm_add_I_sq
+#print axioms add_I_injective
+#print axioms sub_I_injective
+#print axioms cayley_isometric
+
+end PMap
+
+#print axioms inner_self_conj
+#print axioms im_inner_self
+#print axioms re_inner_smul_I
+#print axioms norm_smul_I
+#print axioms norm_add_I_sq
+#print axioms norm_sub_I_sq
+#print axioms norm_sub_I_eq_norm_add_I
+#print axioms norm_le_norm_add_I
+#print axioms norm_le_norm_sub_I
+
+end Cayley

@@ -252,10 +252,56 @@ Kruskal–Katona and Katona circles, and `Cayley` is Cayley graphs and
 Cayley–Hamilton.  Neither touches operator theory, exactly like `Minkowski`.
 
 The dependency order is PVMs → spectral theorem → Stone → spectrum condition
-→ Borchers → the `2π`.  But the classical shortcut avoids PVMs entirely: the
-Cayley transform `U = (A - i)(A + i)⁻¹` sends an unbounded self-adjoint `A` to
-a **unitary**, where mathlib's continuous functional calculus already works.
-So the next piece of work is that bridge, not a spectral-measure library.
+→ Borchers → the `2π`.  The classical shortcut avoids PVMs entirely, and
+that is what `Cayley.lean` does — see rung F.
+
+**F. The Cayley transform — new ground.**
+
+`U = (A - i)(A + i)⁻¹` sends an unbounded self-adjoint `A` to a **unitary**,
+where mathlib's continuous functional calculus already lives.  Nothing in
+mathlib builds it, and an extended search found no formalisation of the
+unbounded spectral theorem or Stone's theorem in Lean, Isabelle or Coq either.
+Isabelle's `Complex_Bounded_Operators` (Rodríguez Caballero & Unruh) is bounded
+operators only; mathlib4 PR #29624 (Moritz Doll, who wrote `LinearPMap`) adds
+resolvent *scaffolding* and has been open since September 2025, stopping at the
+same step this file had to clear.
+
+| result | statement |
+| --- | --- |
+| `norm_sub_smul_sq` | `‖(A - z)x‖² = ‖(A - Re z)x‖² + (Im z)²‖x‖²`, any `z` |
+| `norm_sub_conj_smul_eq` | `‖(A - z̄)x‖ = ‖(A - z)x‖` |
+| `isClosed_rangeSubZ` | the range of `A - z` is closed |
+| `eq_zero_of_orthogonal_rangeSubZ` | and has trivial orthogonal complement |
+| `bijective_subZ` | so `A - z` is **bijective** for non-real `z` |
+| `cayley_bijective` | hence `U` is an isometric bijection — **unitary** |
+| `cayleyUnitary` | `U` as a unitary element of `E →L[ℂ] E`, `IsStarNormal` |
+| `cayley_eq_self_imp_zero` | `1` is not an eigenvalue of `U` |
+
+Three things are worth pulling out.
+
+**The estimate needs only symmetry.**  `‖(A - z)x‖² = ‖(A - Re z)x‖² + (Im z)²‖x‖²`
+holds because `⟪A x - (Re z)·x, x⟫` is real, so the real and imaginary shifts do
+not interact.  No spectral theory, no completeness.  Self-adjointness enters in
+exactly one place — moving a vector orthogonal to the range *into* the domain —
+and that is precisely where a merely symmetric operator fails, its defect
+measured by the deficiency index.
+
+**`±i` was never two cases.**  Conjugation flips `Im z` and the estimate sees
+only its square, so `‖(A - z̄)x‖ = ‖(A - z)x‖` is one line.  The orthogonality
+step lands on `A y = z̄·y`, so it is the bound *at* `z̄` that closes it — which
+is why the two signs travelled together through every earlier draft.  Doing it
+at general `z` also deleted an estimate: `A x = (A - z)x + z·x` is a sum of two
+Cauchy sequences, so the `A`-side needed no separate bound at all.
+
+**Carrying `A - z` as a `LinearMap` on the domain submodule**, rather than as a
+shifted `LinearPMap`, is what made `Submodule.orthogonal_eq_bot_iff` and then
+`LinearEquiv.ofBijective` apply.  The same choice paid twice, and it is why
+#29624's `inverseLM` turned out not to be needed.
+
+Still open: the pullback.  `A = i(1 + U)(1 - U)⁻¹` recovers `A` from `U`, and
+`cayley_eq_self_imp_zero` is its precondition; the difficulty moves to the
+pullback function being unbounded near `z = 1`.  Then Stone, the spectrum
+condition, and the `2π`.
 
 ## Building
 
