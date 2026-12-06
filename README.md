@@ -109,13 +109,19 @@ Still open within A: general `supp ρ ⊆ supp σ` without `σ` of full support.
 | `Tomita.lean` | `S_Ψ y = (Ψ†)⁻¹ y† Ψ`, its characterisation, `Δ = S†S` |
 | `RankOneSpan.lean` | the matrix units span; eigenvalues determine the operator |
 | `ModularFlow.lean` | group law, and the flow depends only on the reference |
+| `Polar.lean` | `Ψ = ρ^{1/2}` constructed, `S = J Δ^{1/2}`, `J 𝒜 J = 𝒜'` |
+
+`CFC.sqrt` supplies the square root, so the `ΨΨ† = Ψ†Ψ = ρ` hypothesis carried
+through every earlier file is discharged rather than assumed, and
+`araki_nonneg_sqrt` is about the actual vector.  The modular conjugation turns
+out to be **just the adjoint**, `J y = y†`, which makes both the polar
+decomposition and `J 𝒜 J = 𝒜'` one-line computations.
 
 Still open within B:
 
-* **polar decomposition** `S = J Δ^{1/2}` — needs a matrix square root, so far
-  avoided everywhere else by taking `Ψ` with `ΨΨ† = Ψ†Ψ = ρ` as a hypothesis;
 * **complex powers** — `u`, `v` stand for `σ^{is}`, `ρ^{is}` but are free
-  parameters, so the Unruh `2π` cannot yet be instantiated.
+  parameters, so the Unruh `2π` cannot yet be instantiated.  `CFC.rpow` gives
+  real powers; `x ↦ x^{it}` needs the ℂ-valued calculus on a normal element.
 
 **C. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
 has essentially no unbounded operator theory.  Not a scoping choice — a missing
