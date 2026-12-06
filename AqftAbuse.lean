@@ -17,3 +17,4 @@ import AqftAbuse.Minkowski
 import AqftAbuse.Wedge
 import AqftAbuse.Cayley
 import AqftAbuse.Bekenstein
+import AqftAbuse.Gibbs
