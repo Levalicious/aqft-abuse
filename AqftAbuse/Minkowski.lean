@@ -129,6 +129,89 @@ theorem IsTimelike.smul_future {x : Fin 4 → ℝ} (ht : IsTimelike x)
     IsTimelike (c • x) ∧ IsFutureDirected (c • x) :=
   ⟨ht.smul hc.ne', hf.smul hc⟩
 
+/-! ## Reverse Cauchy–Schwarz, and convexity of the future cone
+
+Ordinary Cauchy–Schwarz bounds `⟪x,y⟫` above.  In Lorentzian signature the
+useful statement runs the other way: for two **future-directed timelike**
+vectors, `⟪x,y⟫` is bounded *below*, strictly by zero.
+
+The proof never mentions a square root.  Writing `s = spatial x y`, spatial
+Cauchy–Schwarz gives `s² ≤ |x⃗|²|y⃗|²`, timelikeness gives `|x⃗|² < (x⁰)²`, so
+`s² < (x⁰y⁰)²` with `x⁰y⁰ > 0`; hence `s < x⁰y⁰`, which is `⟪x,y⟫ > 0`.
+Staying with squares avoids `Real.sqrt` and all of its side conditions.
+
+This is what makes "overlapping lightcones" well behaved: the future cone is
+closed under addition, so it is a genuine convex cone. -/
+
+theorem form_add_right (x y z : Fin 4 → ℝ) : ⟪x, y + z⟫ = ⟪x, y⟫ + ⟪x, z⟫ := by
+  rw [form_symm, form_add_left, form_symm z x, form_symm y x]
+
+/-- **Spatial Cauchy–Schwarz**, via Lagrange's identity: the defect is a sum of
+three squares. -/
+theorem spatial_sq_le_mul (x y : Fin 4 → ℝ) :
+    (spatial x y) ^ 2 ≤ spatial x x * spatial y y := by
+  simp only [spatial]
+  nlinarith [sq_nonneg (x 1 * y 2 - x 2 * y 1), sq_nonneg (x 1 * y 3 - x 3 * y 1),
+    sq_nonneg (x 2 * y 3 - x 3 * y 2)]
+
+/-- Timelike means the spatial part is strictly shorter than the time part. -/
+theorem spatial_lt_sq_of_timelike {x : Fin 4 → ℝ} (h : IsTimelike x) :
+    spatial x x < (x 0) ^ 2 := by
+  have h' : (0:ℝ) < ⟪x, x⟫ := h
+  rw [form_self] at h'
+  linarith
+
+/-- **Reverse Cauchy–Schwarz.**
+
+Two future-directed timelike vectors have strictly positive Minkowski product.
+No square roots: the argument is squares throughout. -/
+theorem form_pos_of_timelike_future {x y : Fin 4 → ℝ}
+    (hx : IsTimelike x) (hfx : IsFutureDirected x)
+    (hy : IsTimelike y) (hfy : IsFutureDirected y) :
+    0 < ⟪x, y⟫ := by
+  have hsx := spatial_lt_sq_of_timelike hx
+  have hsy := spatial_lt_sq_of_timelike hy
+  have hnx := spatial_self_nonneg x
+  have hny := spatial_self_nonneg y
+  have hprod : 0 < x 0 * y 0 := mul_pos hfx hfy
+  have hcs := spatial_sq_le_mul x y
+  have hsq : (spatial x y) ^ 2 < (x 0 * y 0) ^ 2 := by nlinarith
+  have hlt : spatial x y < x 0 * y 0 := by nlinarith
+  rw [form_eq]
+  linarith
+
+/-- **The future timelike cone is closed under addition.**
+
+With `smul_future` this makes it a convex cone, which is the property every
+downstream use of "lightcone overlap" relies on. -/
+theorem IsTimelike.add_future {x y : Fin 4 → ℝ}
+    (hx : IsTimelike x) (hfx : IsFutureDirected x)
+    (hy : IsTimelike y) (hfy : IsFutureDirected y) :
+    IsTimelike (x + y) ∧ IsFutureDirected (x + y) := by
+  refine ⟨?_, ?_⟩
+  · have hxy := form_pos_of_timelike_future hx hfx hy hfy
+    have hx' : (0:ℝ) < ⟪x, x⟫ := hx
+    have hy' : (0:ℝ) < ⟪y, y⟫ := hy
+    have hexp : ⟪x + y, x + y⟫ = ⟪x, x⟫ + 2 * ⟪x, y⟫ + ⟪y, y⟫ := by
+      rw [form_add_left, form_add_right, form_add_right, form_symm y x]
+      ring
+    show (0:ℝ) < ⟪x + y, x + y⟫
+    rw [hexp]
+    linarith
+  · have h1 : (0:ℝ) < x 0 := hfx
+    have h2 : (0:ℝ) < y 0 := hfy
+    show (0:ℝ) < (x + y) 0
+    rw [Pi.add_apply]
+    linarith
+
+/-- A future-directed timelike vector is never null against another: the cone
+has no internal degeneracy. -/
+theorem form_ne_zero_of_timelike_future {x y : Fin 4 → ℝ}
+    (hx : IsTimelike x) (hfx : IsFutureDirected x)
+    (hy : IsTimelike y) (hfy : IsFutureDirected y) :
+    ⟪x, y⟫ ≠ 0 :=
+  ne_of_gt (form_pos_of_timelike_future hx hfx hy hfy)
+
 #print axioms form_symm
 #print axioms form_add_left
 #print axioms form_smul_left
@@ -140,5 +223,11 @@ theorem IsTimelike.smul_future {x : Fin 4 → ℝ} (ht : IsTimelike x)
 #print axioms IsTimelike.smul
 #print axioms IsLightlike.smul
 #print axioms IsTimelike.smul_future
+#print axioms form_add_right
+#print axioms spatial_sq_le_mul
+#print axioms spatial_lt_sq_of_timelike
+#print axioms form_pos_of_timelike_future
+#print axioms IsTimelike.add_future
+#print axioms form_ne_zero_of_timelike_future
 
 end Minkowski
