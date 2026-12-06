@@ -58,16 +58,18 @@ theorem sum_eigenvalues_eq_one {A : Matrix n n 𝕜} (hA : A.IsHermitian)
 
 /-- **Umegaki's relative entropy is non-negative.**
 
-For positive definite `ρ`, `σ` of unit trace,
-`0 ≤ Tr ρ (log ρ - log σ)`, read through the real part. -/
-theorem umegaki_nonneg {ρ σ : Matrix n n 𝕜} (hρ : ρ.PosDef) (hσ : σ.PosDef)
+`ρ` need only be positive *semi*definite — a state — while `σ` must be
+positive definite.  That asymmetry is the support condition `supp ρ ⊆ supp σ`
+in the case where `σ` has full support, and it is where `0 log 0 = 0` does its
+work. -/
+theorem umegaki_nonneg {ρ σ : Matrix n n 𝕜} (hρ : ρ.PosSemidef) (hσ : σ.PosDef)
     (hρtr : ρ.trace = 1) (hσtr : σ.trace = 1) :
     0 ≤ (∑ j, hρ.1.eigenvalues j * Real.log (hρ.1.eigenvalues j))
           - ∑ j, ∑ k, overlap (star (hρ.1.eigenvectorUnitary : Matrix n n 𝕜)
                 * (hσ.1.eigenvectorUnitary : Matrix n n 𝕜)) j k
               * (hρ.1.eigenvalues j * Real.log (hσ.1.eigenvalues k)) := by
   obtain ⟨hM₁, hM₂⟩ := eigen_change_unitary hρ.1 hσ.1
-  exact umegaki_spectral (fun j => hρ.eigenvalues_pos j) (fun k => hσ.eigenvalues_pos k)
+  exact umegaki_spectral (fun j => hρ.eigenvalues_nonneg j) (fun k => hσ.eigenvalues_pos k)
     (sum_eigenvalues_eq_one hρ.1 hρtr) (sum_eigenvalues_eq_one hσ.1 hσtr) hM₂ hM₁
 
 /-- The first term above is `Tr (ρ log ρ)`, via `trace_mul_cfc` at `A = B = ρ`. -/

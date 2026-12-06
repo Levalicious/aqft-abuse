@@ -89,19 +89,48 @@ eigenbases that the argument uses.
 
 ## Roadmap
 
-**A. Umegaki — done.**  `umegaki_nonneg` is `S(ρ‖σ) ≥ 0` for positive definite
-density matrices, reached from `log x ≤ x - 1` with nothing else analytic
-added along the way.  Absent from mathlib.
+**A. Umegaki — done.**  `umegaki_nonneg` is `S(ρ‖σ) ≥ 0`, reached from
+`log x ≤ x - 1` with nothing else analytic added along the way.  Absent from
+mathlib.
 
-Still open within A: the hypotheses are strict positivity of both spectra.
-Real Umegaki needs only `supp ρ ⊆ supp σ`, with `0 log 0 = 0`.  Relaxing the
-condition on `ρ` is nearly free — `klein_kernel` already tolerates `pⱼ = 0` —
-but relaxing it on `σ` needs the support condition handled properly.
+The hypotheses are asymmetric, as they should be: `ρ` need only be positive
+**semi**definite — a state — while `σ` must be positive definite.  That is the
+support condition `supp ρ ⊆ supp σ` when `σ` has full support, and
+`0 log 0 = 0` falls out of `Real.log 0 = 0` rather than being imposed.
 
-**B. Finite-dimensional modular theory.**  Tomita operator `S_Ψ a|Ψ⟩ = a†|Ψ⟩`
-for a cyclic separating vector, polar decomposition `S_Ψ = J_Ψ Δ_Ψ^{1/2}`, the
-modular automorphism group `Δ^{is} 𝒜 Δ^{-is} = 𝒜`, and Araki's
-`S_{Ψ|Φ} = -⟨Ψ| log Δ_{Ψ|Φ} |Ψ⟩` reducing to Umegaki.  Everything bounded.
+Still open within A: general `supp ρ ⊆ supp σ` without `σ` of full support.
+
+**B. Finite-dimensional modular theory — largely done.**
+
+| file | content |
+| --- | --- |
+| `Modular.lean` | `Δ_{σ\|ρ} y = σ y ρ⁻¹`, `L`/`R` commute, `araki_expectation`, `araki_nonneg` |
+| `ModularSpectrum.lean` | `logRelModular`'s eigenvalue is the log of `Δ`'s |
+| `Tomita.lean` | `S_Ψ y = (Ψ†)⁻¹ y† Ψ`, its characterisation, `Δ = S†S` |
+| `RankOneSpan.lean` | the matrix units span; eigenvalues determine the operator |
+| `ModularFlow.lean` | group law, and the flow depends only on the reference |
+| `Polar.lean` | `Ψ = ρ^{1/2}` constructed, `S = J Δ^{1/2}`, `J 𝒜 J = 𝒜'` |
+
+`CFC.sqrt` supplies the square root, so the `ΨΨ† = Ψ†Ψ = ρ` hypothesis carried
+through every earlier file is discharged rather than assumed, and
+`araki_nonneg_sqrt` is about the actual vector.  The modular conjugation turns
+out to be **just the adjoint**, `J y = y†`, which makes both the polar
+decomposition and `J 𝒜 J = 𝒜'` one-line computations.
+
+| `ComplexPowers.lean` | `hermFun`, `ρ^{it}`, and the flow as an ℝ-action |
+
+`Matrix.IsHermitian.cfc` is `ℝ`-valued and `CFC.rpow` gives real powers, so
+neither reaches `x ↦ x^{it}`.  `hermFun` widens the codomain — a `𝕜`-valued
+functional calculus built straight from the eigendecomposition — and its one
+real theorem is that it is **multiplicative in `f`**, because `V† V = 1`
+collapses the middle of a product.  The group law `ρ^{is} ρ^{it} = ρ^{i(s+t)}`,
+the unitarity, and the flow being an `ℝ`-action are all corollaries of that.
+
+Still open within B:
+
+* **the Unruh `2π`** — the flow is now a genuine one-parameter group, but
+  identifying its parameter with boost rapidity needs geometry this model has
+  none of: there is no spacetime here, only a matrix algebra.
 
 **C. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
 has essentially no unbounded operator theory.  Not a scoping choice — a missing
