@@ -466,6 +466,21 @@ So across the two proven minimisers both failures appear: negative localised
 entropy on the octahedron, negative entanglement entropy on the continuous
 one.  Not implemented here: his time cutoff `η` (taken to be 1) and `κ > 0`.
 
+**Between different minimisers.**  All of the above compares a vacuum with
+itself, where the total entropy is trivially zero.  `experiments/cfs_pairs.py`
+takes two different minimisers at `τ = 1.2` — octahedron, tetrahedron and cube
+with equal weights, each checked in the script against the hypotheses of
+Finster–Schiefeneder's Corollary 4.12 and against the minimal action `ν₀`.
+(At `τ` near 1 this would be vacuous: when `ℒ = 𝒟` for all pairs the total
+between any two generically timelike minimisers is independent of the unitary.)
+
+In eleven combinations of vacuum past set and interacting system the total
+entropy is small and non-negative, up to `+0.0017`.  The localised entropy is
+negative for the large majority of regions in every combination, with `ℰ > 0`
+there for the reason already described.  With the tetrahedron as vacuum some
+regions go the other way and give `ℰ < 0` (6 of 62 against the octahedron, 14
+of 254 against the cube).  Both failures occur, sometimes within one pair.
+
 This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
 at one configuration; whether actual surface layer integrals realise the
 cancelling or agreeing cases, and what his nested infima and `liminf` do, is
