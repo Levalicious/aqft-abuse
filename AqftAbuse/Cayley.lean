@@ -873,6 +873,76 @@ theorem cayley_eq_self_imp_zero (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
 #print axioms cayleyUnitary_isStarNormal
 #print axioms cayley_eq_self_imp_zero
 
+/-! ### The pullback: recovering `A` from `U`
+
+The inverse Cayley transform is usually written `A = i(1 + U)(1 - U)⁻¹`, and
+the obvious worry is that `z ↦ i(1+z)/(1-z)` is **unbounded near `z = 1`**, so
+feeding it to a functional calculus would need the unbounded theory this whole
+file exists to avoid.
+
+It does not.  Multiplying through by `(1 - U)` gives an *identity*:
+
+  `A (y - U y) = i (y + U y)`   for every `y : E`
+
+with no inverse and no unbounded function anywhere.  Setting `y = (A + i)x`,
+
+  `(1 - U)y = 2i·x`   and   `(1 + U)y = 2·A x`
+
+so both sides are `2i·A x` and the content is linearity.  **The pullback is
+algebraic.**
+
+The analytic difficulty has not vanished — it has moved somewhere honest.
+`1 - U` is injective (`cayley_eq_self_imp_zero`) but *not* surjective: its
+range is exactly `A`'s domain, dense and proper.  That is what "unbounded near
+`z = 1`" means operationally, and stated this way it costs nothing, because the
+identity only ever applies `A` to vectors already in the range. -/
+
+/-- With `y = (A + i)x`, the two Cayley combinations are `2i·x` and `2·A x`. -/
+theorem cayley_combinations (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    ∃ x : A.domain,
+      y - cayley hsa hcl y = (2 * Complex.I) • (x : E) ∧
+      y + cayley hsa hcl y = (2 : ℂ) • A x := by
+  obtain ⟨x, hx⟩ := (bijective_addI_of_isSelfAdjoint hsa hcl).2 y
+  have hy : A x + Complex.I • (x : E) = y := hx
+  have hU : cayley hsa hcl y = A x - Complex.I • (x : E) := by
+    rw [← hy]; exact cayley_addIMap hsa hcl x
+  refine ⟨x, ?_, ?_⟩
+  · rw [hU, ← hy, two_mul, add_smul]; abel
+  · rw [hU, ← hy, two_smul]; abel
+
+/-- **`(1 - U)` lands in the domain of `A`.**
+
+Its range is exactly `A.domain` — dense and proper, which is the operational
+content of the pullback function blowing up at `z = 1`. -/
+theorem sub_cayley_mem_domain (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    y - cayley hsa hcl y ∈ A.domain := by
+  obtain ⟨x, hx, -⟩ := cayley_combinations hsa hcl y
+  rw [hx]
+  exact Submodule.smul_mem _ _ x.2
+
+/-- **The pullback identity.**
+
+`A (y - U y) = i (y + U y)`, for every `y`.  This is `A = i(1 + U)(1 - U)⁻¹`
+with the inverse cleared, so no unbounded function is ever applied to `U`. -/
+theorem apply_sub_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    A ⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩
+      = Complex.I • (y + cayley hsa hcl y) := by
+  obtain ⟨x, hx, hs⟩ := cayley_combinations hsa hcl y
+  have hsub : (⟨y - cayley hsa hcl y, sub_cayley_mem_domain hsa hcl y⟩ : A.domain)
+      = (2 * Complex.I) • x := by
+    apply Subtype.ext
+    simp only [Submodule.coe_smul]
+    exact hx
+  rw [hsub]
+  show A.toFun ((2 * Complex.I) • x) = Complex.I • (y + cayley hsa hcl y)
+  rw [map_smul, hs, smul_smul]
+  congr 1
+  ring
+
+#print axioms cayley_combinations
+#print axioms sub_cayley_mem_domain
+#print axioms apply_sub_cayley
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
