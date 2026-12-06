@@ -189,6 +189,56 @@ theorem cayley_isometric (h : PMapSymmetric A) (x : A.domain) :
     ‖A x - Complex.I • (x : E)‖ = ‖A x + Complex.I • (x : E)‖ :=
   norm_sub_I_eq_norm_add_I (pmapSymmetric_toSymmetric h) x
 
+/-! ## The orthogonality step
+
+`ran(A + i) = E` splits classically into *dense* and *closed*.  Density is the
+algebraic half and it is done here; closedness needs completeness and is not.
+
+The argument: suppose `y ⊥ ran(A + i)`.  Then `⟪y, A x⟫ = -i⟪y, x⟫` for every
+`x` in the domain, and since `⟪i·y, x⟫ = conj(i)⟪y, x⟫ = -i⟪y, x⟫`, the vector
+`i·y` is a formal adjoint value for `y`.  Self-adjointness then puts `y` *in
+the domain* with `A y = i·y`, so `(A - i)y = 0`, and the estimate kills it.
+
+Self-adjointness is used in exactly one place and in exactly one form: anything
+carrying a formal adjoint value lies in the domain, and `A` takes that value
+there.  That is what `A† = A` says once the adjoint construction is unfolded.
+It is stated as `PMapSelfAdjointAt` rather than derived from
+`LinearPMap.IsSelfAdjoint`; the derivation is a bridge across
+`A†.domain = A.domain` and is **not done here**. -/
+
+/-- The content of `A† = A`, in the form the argument consumes: a vector with a
+formal adjoint value is in the domain, and `A` attains that value on it. -/
+def PMapSelfAdjointAt (A : E →ₗ.[ℂ] E) : Prop :=
+  ∀ y w : E, (∀ x : A.domain, ⟪w, (x : E)⟫ = ⟪y, A x⟫) →
+    ∃ hy : y ∈ A.domain, A ⟨y, hy⟩ = w
+
+/-- **`i·y` is a formal adjoint value for a vector orthogonal to the range.** -/
+theorem formalAdjoint_of_orthogonal {y : E}
+    (hy : ∀ x : A.domain, ⟪y, A x + Complex.I • (x : E)⟫ = 0) :
+    ∀ x : A.domain, ⟪Complex.I • y, (x : E)⟫ = ⟪y, A x⟫ := by
+  intro x
+  have h := hy x
+  rw [inner_add_right, inner_smul_right] at h
+  rw [inner_smul_left, Complex.conj_I]
+  linear_combination -h
+
+/-- **The range of `A + i` has trivial orthogonal complement**, hence is dense.
+
+Self-adjointness enters once, to move `y` into the domain; everything after is
+the estimate from the top of the file. -/
+theorem eq_zero_of_orthogonal_range (hsa : PMapSelfAdjointAt A) (h : PMapSymmetric A)
+    {y : E} (hy : ∀ x : A.domain, ⟪y, A x + Complex.I • (x : E)⟫ = 0) : y = 0 := by
+  obtain ⟨hmem, hval⟩ := hsa y (Complex.I • y) (formalAdjoint_of_orthogonal hy)
+  have hzero : A (⟨y, hmem⟩ : A.domain)
+      - Complex.I • ((⟨y, hmem⟩ : A.domain) : E) = 0 := by
+    rw [hval]; simp
+  have hle := norm_le_norm_sub_I (pmapSymmetric_toSymmetric h) (⟨y, hmem⟩ : A.domain)
+  rw [hzero, norm_zero] at hle
+  exact norm_le_zero_iff.mp hle
+
+#print axioms formalAdjoint_of_orthogonal
+#print axioms eq_zero_of_orthogonal_range
+
 #print axioms pmapSymmetric_toSymmetric
 #print axioms pmap_norm_add_I_sq
 #print axioms add_I_injective
