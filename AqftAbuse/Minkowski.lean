@@ -1,0 +1,144 @@
+/-
+# Minkowski space and the light cone
+
+mathlib has none of this.  `Lorentzian` appears nowhere; `LorentzGroup`,
+`rapidity`, `lightCone`, `timelike` and `spacelike` appear nowhere;
+`Geometry/Manifold/` carries a `Riemannian` directory and no
+pseudo-Riemannian one.  Every `Minkowski` in mathlib is *convex geometry* —
+the Minkowski gauge, the geometry of numbers, the Minkowski inequality — and
+none of it is Minkowski spacetime.
+
+So this is built from zero, which is a size estimate rather than a verdict.
+The layer is needed by more than one project: BDFS's Borchers relation wants
+lightlike `ℓ` with `W₀ + ℓ ⊆ W₀`, CBC's consensus is stated over overlapping
+lightcones, and WFC over causal graphs propagates constraints along causal
+cones.  Hence this file **depends on nothing else in this repository** and is
+meant to be extracted.
+
+Conventions: signature `(+,-,-,-)`, index `0` timelike.  `⟪x, y⟫` is the
+Minkowski form, `IsTimelike x` means `0 < ⟪x,x⟫`, and future-directedness is
+`0 < x 0`.  Note the sign convention makes *timelike* vectors have positive
+square, which is the physicists' convention and the one BDFS use.
+-/
+
+import Mathlib.Analysis.InnerProductSpace.Basic
+
+namespace Minkowski
+
+open Finset
+
+/-! ## The form -/
+
+/-- The Minkowski form on `Fin 4 → ℝ`, signature `(+,-,-,-)`. -/
+def form (x y : Fin 4 → ℝ) : ℝ := x 0 * y 0 - (x 1 * y 1 + x 2 * y 2 + x 3 * y 3)
+
+@[inherit_doc] scoped notation "⟪" x ", " y "⟫" => Minkowski.form x y
+
+/-- The spatial part's Euclidean inner product. -/
+def spatial (x y : Fin 4 → ℝ) : ℝ := x 1 * y 1 + x 2 * y 2 + x 3 * y 3
+
+theorem form_eq (x y : Fin 4 → ℝ) : ⟪x, y⟫ = x 0 * y 0 - spatial x y := rfl
+
+theorem form_symm (x y : Fin 4 → ℝ) : ⟪x, y⟫ = ⟪y, x⟫ := by
+  simp only [form]; ring
+
+theorem form_add_left (x y z : Fin 4 → ℝ) : ⟪x + y, z⟫ = ⟪x, z⟫ + ⟪y, z⟫ := by
+  simp only [form, Pi.add_apply]; ring
+
+theorem form_smul_left (c : ℝ) (x y : Fin 4 → ℝ) : ⟪c • x, y⟫ = c * ⟪x, y⟫ := by
+  simp only [form, Pi.smul_apply, smul_eq_mul]; ring
+
+theorem form_zero_left (y : Fin 4 → ℝ) : ⟪(0 : Fin 4 → ℝ), y⟫ = 0 := by
+  simp [form]
+
+theorem form_neg_left (x y : Fin 4 → ℝ) : ⟪-x, y⟫ = -⟪x, y⟫ := by
+  simp only [form, Pi.neg_apply]; ring
+
+/-- The quadratic form: `⟪x,x⟫ = (x⁰)² - |x⃗|²`. -/
+theorem form_self (x : Fin 4 → ℝ) : ⟪x, x⟫ = (x 0) ^ 2 - spatial x x := by
+  simp only [form, spatial]; ring
+
+theorem spatial_self_nonneg (x : Fin 4 → ℝ) : 0 ≤ spatial x x :=
+  add_nonneg (add_nonneg (mul_self_nonneg _) (mul_self_nonneg _)) (mul_self_nonneg _)
+
+/-! ## Causal character -/
+
+/-- `x` is timelike: strictly inside the light cone. -/
+def IsTimelike (x : Fin 4 → ℝ) : Prop := 0 < ⟪x, x⟫
+
+/-- `x` is lightlike (null) and nonzero: exactly on the cone. -/
+def IsLightlike (x : Fin 4 → ℝ) : Prop := ⟪x, x⟫ = 0 ∧ x ≠ 0
+
+/-- `x` is spacelike: outside the cone. -/
+def IsSpacelike (x : Fin 4 → ℝ) : Prop := ⟪x, x⟫ < 0
+
+/-- `x` is causal: timelike or lightlike — inside or on the cone. -/
+def IsCausal (x : Fin 4 → ℝ) : Prop := 0 ≤ ⟪x, x⟫ ∧ x ≠ 0
+
+/-- Future-directed: positive time component. -/
+def IsFutureDirected (x : Fin 4 → ℝ) : Prop := 0 < x 0
+
+/-- **Causal trichotomy.**  A nonzero vector is timelike, lightlike or
+spacelike, and never two of them. -/
+theorem causal_trichotomy {x : Fin 4 → ℝ} (hx : x ≠ 0) :
+    IsTimelike x ∨ IsLightlike x ∨ IsSpacelike x := by
+  rcases lt_trichotomy (0 : ℝ) ⟪x, x⟫ with h | h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl ⟨h.symm, hx⟩)
+  · exact Or.inr (Or.inr h)
+
+theorem not_timelike_and_spacelike {x : Fin 4 → ℝ} :
+    ¬(IsTimelike x ∧ IsSpacelike x) := by
+  rintro ⟨h₁, h₂⟩
+  exact absurd h₁ (not_lt.mpr h₂.le)
+
+theorem IsTimelike.isCausal {x : Fin 4 → ℝ} (h : IsTimelike x) : IsCausal x := by
+  refine ⟨h.le, fun h0 => ?_⟩
+  have h' : (0:ℝ) < ⟪x, x⟫ := h
+  rw [h0, form_zero_left] at h'
+  exact lt_irrefl 0 h'
+
+theorem IsLightlike.isCausal {x : Fin 4 → ℝ} (h : IsLightlike x) : IsCausal x :=
+  ⟨h.1.ge, h.2⟩
+
+/-! ## Scaling -/
+
+theorem IsTimelike.smul {x : Fin 4 → ℝ} (h : IsTimelike x) {c : ℝ} (hc : c ≠ 0) :
+    IsTimelike (c • x) := by
+  rw [IsTimelike, form_smul_left, form_symm, form_smul_left, form_symm]
+  have hcc : 0 < c * c := mul_self_pos.mpr hc
+  calc (0:ℝ) < (c * c) * ⟪x, x⟫ := mul_pos hcc h
+    _ = c * (c * ⟪x, x⟫) := by ring
+
+theorem IsLightlike.smul {x : Fin 4 → ℝ} (h : IsLightlike x) {c : ℝ} (hc : c ≠ 0) :
+    IsLightlike (c • x) := by
+  refine ⟨?_, ?_⟩
+  · rw [form_smul_left, form_symm, form_smul_left, form_symm, h.1, mul_zero, mul_zero]
+  · intro h0
+    exact h.2 (by simpa [hc] using (smul_eq_zero.mp h0).resolve_left hc)
+
+theorem IsFutureDirected.smul {x : Fin 4 → ℝ} (h : IsFutureDirected x) {c : ℝ}
+    (hc : 0 < c) : IsFutureDirected (c • x) := by
+  rw [IsFutureDirected, Pi.smul_apply, smul_eq_mul]
+  exact mul_pos hc h
+
+/-- **The future cone is a cone**: closed under positive scaling, in both the
+causal character and the time orientation. -/
+theorem IsTimelike.smul_future {x : Fin 4 → ℝ} (ht : IsTimelike x)
+    (hf : IsFutureDirected x) {c : ℝ} (hc : 0 < c) :
+    IsTimelike (c • x) ∧ IsFutureDirected (c • x) :=
+  ⟨ht.smul hc.ne', hf.smul hc⟩
+
+#print axioms form_symm
+#print axioms form_add_left
+#print axioms form_smul_left
+#print axioms form_self
+#print axioms spatial_self_nonneg
+#print axioms causal_trichotomy
+#print axioms not_timelike_and_spacelike
+#print axioms IsTimelike.isCausal
+#print axioms IsTimelike.smul
+#print axioms IsLightlike.smul
+#print axioms IsTimelike.smul_future
+
+end Minkowski
