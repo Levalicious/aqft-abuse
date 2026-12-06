@@ -40,17 +40,63 @@ it is the only one that exists.
 | `klein_kernel` | `0 ≤ ∑ⱼₖ cⱼₖ · pⱼ log(pⱼ/qₖ)` for doubly stochastic `c` |
 | `cfc_log_le_sub_one` | `CFC.log a ≤ a - 1` for self-adjoint `a` with positive spectrum |
 
+`AqftAbuse/Overlap.lean` — unitarity, read twice:
+
+| theorem | statement |
+| --- | --- |
+| `overlap` | `overlap U j k = ‖U j k‖²` |
+| `sum_overlap_row` | `U * Uᴴ = 1 → ∑ₖ overlap U j k = 1` |
+| `sum_overlap_col` | `Uᴴ * U = 1 → ∑ⱼ overlap U j k = 1` |
+| `overlap_doublyStochastic` | the three hypotheses `klein_kernel` wants |
+
+`AqftAbuse/TraceExpansion.lean` — bookkeeping about diagonals:
+
+| theorem | statement |
+| --- | --- |
+| `trace_diag_mul_conj` | `Tr (diag a · M · diag b · Mᴴ) = ∑ⱼₖ aⱼ bₖ Mⱼₖ (Mⱼₖ)*` |
+| `trace_diag_mul_conj_real` | the same with real `overlap` weights |
+
+`AqftAbuse/Umegaki.lean`:
+
+| theorem | statement |
+| --- | --- |
+| `umegaki_spectral` | `0 ≤ ∑ⱼ pⱼ log pⱼ - ∑ⱼₖ overlap M j k · pⱼ log qₖ` |
+
 `klein_kernel` is Klein's inequality with the spectral bookkeeping stripped
-out: taking `cⱼₖ = |⟨aⱼ|b_k⟩|²` for the eigenbases of two density matrices is
-the only thing standing between it and Umegaki.  Double stochasticity is the
-sole property the argument uses.
+out; `umegaki_spectral` is Umegaki's relative entropy inequality stated on
+spectral data — eigenvalues `p`, `q` and the unitary change of basis `M`
+between the two eigenbases.  Double stochasticity is the sole property of the
+eigenbases that the argument uses.
+
+`AqftAbuse/Identification.lean` — the trace really is that sum:
+
+| theorem | statement |
+| --- | --- |
+| `cfc_eq_conj` | `hA.cfc f = V · diag (f ∘ eigenvalues) · star V` |
+| `self_eq_conj` | the spectral theorem, explicitly |
+| `trace_conj_mul_conj` | `Tr (V Da V* · W Db W*) = Tr (Da M Db M*)`, `M = star V · W` |
+| `trace_mul_cfc` | `Tr (A · hB.cfc g) = ∑ⱼₖ λⱼ g(μₖ) overlap M j k` |
+
+`AqftAbuse/RelativeEntropy.lean` — density matrices:
+
+| theorem | statement |
+| --- | --- |
+| `overlap_one` | the identity's overlap matrix is the Kronecker delta |
+| `eigen_change_unitary` | `star V · W` is unitary |
+| `sum_eigenvalues_eq_one` | unit trace gives eigenvalues summing to one |
+| `umegaki_nonneg` | **`0 ≤ S(ρ‖σ)` for positive definite `ρ`, `σ` of unit trace** |
+| `trace_self_log` | `Tr (ρ log ρ) = ∑ⱼ λⱼ log λⱼ` |
 
 ## Roadmap
 
-**A. Umegaki.**  `S(ρ‖σ) = Tr ρ(log ρ - log σ) ≥ 0`.  The inequality is done;
-what remains is plumbing — instantiate `cⱼₖ` from `Matrix.IsHermitian.eigenvectorUnitary`,
-show the overlap matrix is doubly stochastic, define a matrix log, expand the
-trace.  Absent from mathlib.
+**A. Umegaki — done.**  `umegaki_nonneg` is `S(ρ‖σ) ≥ 0` for positive definite
+density matrices, reached from `log x ≤ x - 1` with nothing else analytic
+added along the way.  Absent from mathlib.
+
+Still open within A: the hypotheses are strict positivity of both spectra.
+Real Umegaki needs only `supp ρ ⊆ supp σ`, with `0 log 0 = 0`.  Relaxing the
+condition on `ρ` is nearly free — `klein_kernel` already tolerates `pⱼ = 0` —
+but relaxing it on `σ` needs the support condition handled properly.
 
 **B. Finite-dimensional modular theory.**  Tomita operator `S_Ψ a|Ψ⟩ = a†|Ψ⟩`
 for a cyclic separating vector, polar decomposition `S_Ψ = J_Ψ Δ_Ψ^{1/2}`, the
