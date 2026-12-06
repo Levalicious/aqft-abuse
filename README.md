@@ -117,11 +117,20 @@ through every earlier file is discharged rather than assumed, and
 out to be **just the adjoint**, `J y = y†`, which makes both the polar
 decomposition and `J 𝒜 J = 𝒜'` one-line computations.
 
+| `ComplexPowers.lean` | `hermFun`, `ρ^{it}`, and the flow as an ℝ-action |
+
+`Matrix.IsHermitian.cfc` is `ℝ`-valued and `CFC.rpow` gives real powers, so
+neither reaches `x ↦ x^{it}`.  `hermFun` widens the codomain — a `𝕜`-valued
+functional calculus built straight from the eigendecomposition — and its one
+real theorem is that it is **multiplicative in `f`**, because `V† V = 1`
+collapses the middle of a product.  The group law `ρ^{is} ρ^{it} = ρ^{i(s+t)}`,
+the unitarity, and the flow being an `ℝ`-action are all corollaries of that.
+
 Still open within B:
 
-* **complex powers** — `u`, `v` stand for `σ^{is}`, `ρ^{is}` but are free
-  parameters, so the Unruh `2π` cannot yet be instantiated.  `CFC.rpow` gives
-  real powers; `x ↦ x^{it}` needs the ℂ-valued calculus on a normal element.
+* **the Unruh `2π`** — the flow is now a genuine one-parameter group, but
+  identifying its parameter with boost rapidity needs geometry this model has
+  none of: there is no spacetime here, only a matrix algebra.
 
 **C. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
 has essentially no unbounded operator theory.  Not a scoping choice — a missing
