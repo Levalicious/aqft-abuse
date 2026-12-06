@@ -475,6 +475,78 @@ theorem bijective_addI_of_isSelfAdjoint (hsa : IsSelfAdjoint A) (hcl : A.IsClose
 #print axioms pmapSymmetric_of_isSelfAdjoint
 #print axioms bijective_addI_of_isSelfAdjoint
 
+/-! ### The Cayley transform itself
+
+No vendoring needed after all.  Because `addIMap` was defined as a genuine
+`LinearMap` on the domain submodule rather than as a shifted `LinearPMap`,
+`LinearEquiv.ofBijective` from mathlib *core* inverts it — PR #29624's
+`inverseLM` would only have been necessary had the shift stayed inside
+`LinearPMap`.
+
+  `U = (A - i) ∘ (A + i)⁻¹`
+
+and `U` is an **isometry** of `E`, directly from `‖(A - i)x‖ = ‖(A + i)x‖`:
+every `y` is `(A + i)x` for a unique `x`, and `U` sends it to `(A - i)x`, which
+has the same norm.
+
+What is *not* here is surjectivity of `U`, hence unitarity.  That needs
+`ran(A - i) = E`, i.e. the closed-plus-dense argument run again at `-i`.
+Rather than duplicate it, the honest fix is to generalise the whole argument to
+any `z` with `Im z ≠ 0`, which gives both signs at once; that refactor is noted
+and not done. -/
+
+/-- `A - i` as a linear map on the domain. -/
+noncomputable def subIMap (A : E →ₗ.[ℂ] E) : A.domain →ₗ[ℂ] E :=
+  A.toFun - Complex.I • A.domain.subtype
+
+omit [CompleteSpace E] in
+@[simp] theorem subIMap_apply (x : A.domain) :
+    subIMap A x = A x - Complex.I • (x : E) := rfl
+
+/-- `A + i` as a linear equivalence, from bijectivity. -/
+noncomputable def addIEquiv (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    A.domain ≃ₗ[ℂ] E :=
+  LinearEquiv.ofBijective (addIMap A) (bijective_addI_of_isSelfAdjoint hsa hcl)
+
+@[simp] theorem addIEquiv_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    (x : A.domain) : addIEquiv hsa hcl x = A x + Complex.I • (x : E) := rfl
+
+/-- **The Cayley transform** `U = (A - i)(A + i)⁻¹`. -/
+noncomputable def cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) : E →ₗ[ℂ] E :=
+  (subIMap A).comp (addIEquiv hsa hcl).symm.toLinearMap
+
+/-- **The defining property**: `U (A + i)x = (A - i)x`. -/
+theorem cayley_addIMap (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (x : A.domain) :
+    cayley hsa hcl (A x + Complex.I • (x : E)) = A x - Complex.I • (x : E) := by
+  have h : (addIEquiv hsa hcl).symm (A x + Complex.I • (x : E)) = x := by
+    rw [← addIEquiv_apply hsa hcl x, LinearEquiv.symm_apply_apply]
+  simp only [cayley, LinearMap.comp_apply, LinearEquiv.coe_coe, h, subIMap_apply]
+
+/-- **The Cayley transform is an isometry.** -/
+theorem norm_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
+    ‖cayley hsa hcl y‖ = ‖y‖ := by
+  set x := (addIEquiv hsa hcl).symm y with hx
+  have hy : A x + Complex.I • (x : E) = y := by
+    rw [← addIEquiv_apply hsa hcl x, hx, LinearEquiv.apply_symm_apply]
+  rw [← hy, cayley_addIMap hsa hcl x]
+  exact cayley_isometric (pmapSymmetric_of_isSelfAdjoint hsa) x
+
+/-- Packaged as a `LinearIsometry`. -/
+noncomputable def cayleyIsometry (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    E →ₗᵢ[ℂ] E where
+  toLinearMap := cayley hsa hcl
+  norm_map' := norm_cayley hsa hcl
+
+/-- Hence `U` is injective. -/
+theorem cayley_injective (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Injective (cayley hsa hcl) :=
+  (cayleyIsometry hsa hcl).injective
+
+#print axioms subIMap_apply
+#print axioms cayley_addIMap
+#print axioms norm_cayley
+#print axioms cayley_injective
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
