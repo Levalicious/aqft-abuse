@@ -91,7 +91,7 @@ theorem araki_expectation {Ψ ρ lσ lρ : Matrix n n 𝕜}
 
 Combining `araki_expectation` with rung A: the modular expectation
 `-⟨Ψ, log Δ_{σ|ρ} Ψ⟩` is non-negative for density matrices. -/
-theorem araki_nonneg {ρ σ Ψ : Matrix n n 𝕜} (hρ : ρ.PosDef) (hσ : σ.PosDef)
+theorem araki_nonneg {ρ σ Ψ : Matrix n n 𝕜} (hρ : ρ.PosSemidef) (hσ : σ.PosDef)
     (hρtr : ρ.trace = 1) (hσtr : σ.trace = 1)
     (hΨ₁ : Ψ * star Ψ = ρ) (hΨ₂ : star Ψ * Ψ = ρ) :
     0 ≤ RCLike.re (-hsInner Ψ
