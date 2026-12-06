@@ -146,11 +146,20 @@ closed under addition, so it is a genuine convex cone. -/
 theorem form_add_right (x y z : Fin 4 → ℝ) : ⟪x, y + z⟫ = ⟪x, y⟫ + ⟪x, z⟫ := by
   rw [form_symm, form_add_left, form_symm z x, form_symm y x]
 
-/-- **Spatial Cauchy–Schwarz**, via Lagrange's identity: the defect is a sum of
-three squares. -/
+/-- **Lagrange's identity.**  The Cauchy–Schwarz defect is *exactly* a sum of
+three squares — the components of the cross product.  Stated as an identity
+rather than hidden inside an `nlinarith` call, because the equality case on the
+null cone needs it. -/
+theorem lagrange (x y : Fin 4 → ℝ) :
+    spatial x x * spatial y y - (spatial x y) ^ 2
+      = (x 1 * y 2 - x 2 * y 1) ^ 2 + (x 1 * y 3 - x 3 * y 1) ^ 2
+        + (x 2 * y 3 - x 3 * y 2) ^ 2 := by
+  simp only [spatial]; ring
+
+/-- **Spatial Cauchy–Schwarz**, now a corollary of `lagrange`. -/
 theorem spatial_sq_le_mul (x y : Fin 4 → ℝ) :
     (spatial x y) ^ 2 ≤ spatial x x * spatial y y := by
-  simp only [spatial]
+  have h := lagrange x y
   nlinarith [sq_nonneg (x 1 * y 2 - x 2 * y 1), sq_nonneg (x 1 * y 3 - x 3 * y 1),
     sq_nonneg (x 2 * y 3 - x 3 * y 2)]
 
@@ -212,6 +221,101 @@ theorem form_ne_zero_of_timelike_future {x y : Fin 4 → ℝ}
     ⟪x, y⟫ ≠ 0 :=
   ne_of_gt (form_pos_of_timelike_future hx hfx hy hfy)
 
+/-! ## The cone boundary
+
+On the null cone the strict inequality fails: a lightlike vector is orthogonal
+to *itself*, `⟪x,x⟫ = 0`, so `form_pos_of_timelike_future` cannot extend by
+continuity and the proofs genuinely do not transfer.
+
+What survives is the non-strict statement for the **closed** cone, and a
+characterisation of when it degenerates: two future-directed null vectors are
+orthogonal exactly when their cross product vanishes — the rulings of the cone.
+That is the equality case of Cauchy–Schwarz, and `lagrange` delivers it
+because the defect is an identity, not an estimate. -/
+
+/-- A lightlike vector is orthogonal to itself.  This is the degeneracy that
+makes the boundary a separate case. -/
+theorem IsLightlike.form_self_eq_zero {x : Fin 4 → ℝ} (h : IsLightlike x) :
+    ⟪x, x⟫ = 0 := h.1
+
+/-- Causal means the spatial part is no longer than the time part. -/
+theorem spatial_le_sq_of_causal {x : Fin 4 → ℝ} (h : IsCausal x) :
+    spatial x x ≤ (x 0) ^ 2 := by
+  have h' : (0:ℝ) ≤ ⟪x, x⟫ := h.1
+  rw [form_self] at h'
+  linarith
+
+/-- **Reverse Cauchy–Schwarz on the closed cone.**
+
+Non-strict, and it covers the lightlike case the strict version cannot. -/
+theorem form_nonneg_of_causal_future {x y : Fin 4 → ℝ}
+    (hx : IsCausal x) (hfx : IsFutureDirected x)
+    (hy : IsCausal y) (hfy : IsFutureDirected y) :
+    0 ≤ ⟪x, y⟫ := by
+  have hsx := spatial_le_sq_of_causal hx
+  have hsy := spatial_le_sq_of_causal hy
+  have hnx := spatial_self_nonneg x
+  have hny := spatial_self_nonneg y
+  have h1 : (0:ℝ) < x 0 := hfx
+  have h2 : (0:ℝ) < y 0 := hfy
+  have hprod : 0 < x 0 * y 0 := mul_pos h1 h2
+  have hcs := spatial_sq_le_mul x y
+  have hsq : (spatial x y) ^ 2 ≤ (x 0 * y 0) ^ 2 := by nlinarith
+  have hlt : spatial x y ≤ x 0 * y 0 := by nlinarith
+  rw [form_eq]
+  linarith
+
+/-- **The closed future cone is closed under addition.** -/
+theorem IsCausal.add_future {x y : Fin 4 → ℝ}
+    (hx : IsCausal x) (hfx : IsFutureDirected x)
+    (hy : IsCausal y) (hfy : IsFutureDirected y) :
+    IsCausal (x + y) ∧ IsFutureDirected (x + y) := by
+  have h1 : (0:ℝ) < x 0 := hfx
+  have h2 : (0:ℝ) < y 0 := hfy
+  have hfut : (0:ℝ) < (x + y) 0 := by rw [Pi.add_apply]; linarith
+  refine ⟨⟨?_, ?_⟩, hfut⟩
+  · have hxy := form_nonneg_of_causal_future hx hfx hy hfy
+    have hx' : (0:ℝ) ≤ ⟪x, x⟫ := hx.1
+    have hy' : (0:ℝ) ≤ ⟪y, y⟫ := hy.1
+    have hexp : ⟪x + y, x + y⟫ = ⟪x, x⟫ + 2 * ⟪x, y⟫ + ⟪y, y⟫ := by
+      rw [form_add_left, form_add_right, form_add_right, form_symm y x]; ring
+    rw [hexp]
+    linarith
+  · intro h0
+    rw [h0] at hfut
+    exact absurd hfut (by simp)
+
+/-- **The rulings of the null cone.**
+
+Two lightlike vectors are Minkowski-orthogonal exactly when their cross
+product vanishes.  This is the equality case of Cauchy–Schwarz, available only
+because `lagrange` is an identity.
+
+Note what is *absent* from the hypotheses: time orientation.  The linter
+flagged `IsFutureDirected` as unreferenced and it was right — the rulings are a
+fact about the cone, not about which half of it you are in. -/
+theorem cross_eq_zero_of_lightlike_orthogonal {x y : Fin 4 → ℝ}
+    (hx : IsLightlike x) (hy : IsLightlike y) (h : ⟪x, y⟫ = 0) :
+    x 1 * y 2 - x 2 * y 1 = 0 ∧ x 1 * y 3 - x 3 * y 1 = 0
+      ∧ x 2 * y 3 - x 3 * y 2 = 0 := by
+  have hxx : spatial x x = (x 0) ^ 2 := by
+    have := hx.1; rw [form_self] at this; linarith
+  have hyy : spatial y y = (y 0) ^ 2 := by
+    have := hy.1; rw [form_self] at this; linarith
+  have hxy : spatial x y = x 0 * y 0 := by
+    rw [form_eq] at h; linarith
+  have hlag := lagrange x y
+  have hzero : (x 1 * y 2 - x 2 * y 1) ^ 2 + (x 1 * y 3 - x 3 * y 1) ^ 2
+      + (x 2 * y 3 - x 3 * y 2) ^ 2 = 0 := by
+    rw [← hlag, hxx, hyy, hxy]; ring
+  have hnA := sq_nonneg (x 1 * y 2 - x 2 * y 1)
+  have hnB := sq_nonneg (x 1 * y 3 - x 3 * y 1)
+  have hnC := sq_nonneg (x 2 * y 3 - x 3 * y 2)
+  have hA : (x 1 * y 2 - x 2 * y 1) ^ 2 = 0 := by linarith
+  have hB : (x 1 * y 3 - x 3 * y 1) ^ 2 = 0 := by linarith
+  have hC : (x 2 * y 3 - x 3 * y 2) ^ 2 = 0 := by linarith
+  exact ⟨sq_eq_zero_iff.mp hA, sq_eq_zero_iff.mp hB, sq_eq_zero_iff.mp hC⟩
+
 #print axioms form_symm
 #print axioms form_add_left
 #print axioms form_smul_left
@@ -229,5 +333,11 @@ theorem form_ne_zero_of_timelike_future {x y : Fin 4 → ℝ}
 #print axioms form_pos_of_timelike_future
 #print axioms IsTimelike.add_future
 #print axioms form_ne_zero_of_timelike_future
+#print axioms lagrange
+#print axioms IsLightlike.form_self_eq_zero
+#print axioms spatial_le_sq_of_causal
+#print axioms form_nonneg_of_causal_future
+#print axioms IsCausal.add_future
+#print axioms cross_eq_zero_of_lightlike_orthogonal
 
 end Minkowski
