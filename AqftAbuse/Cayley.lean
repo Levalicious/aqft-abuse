@@ -1285,6 +1285,98 @@ theorem yosidaFactor_inverts (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
 #print axioms norm_yosidaFactor_apply_le
 #print axioms yosidaFactor_inverts
 
+/-! ### Stone, step 2 and 3: the powers, and convergence on the domain
+
+Step 2 is immediate from step 1: the `n`-th power of a contraction is a
+contraction, by induction.  That is what keeps `(I - i(t/n)A)^{-n}` bounded as
+`n → ∞`.
+
+Step 3 is the estimate that makes the limit *exist*, and it is the piece I
+flagged as the genuinely hard one.  It turns out to be short, for a reason
+worth stating: on the domain,
+
+  `R_s y - y = R_s((I - isA)y - y + isA y) = is·R_s(A y)`
+
+so `‖R_s y - y‖ ≤ |s|·‖A y‖` — the contraction bound does all the work and the
+convergence rate is linear in `s`.  Off the domain it extends by density, which
+is the standard three-epsilon argument and the remaining step. -/
+
+/-- `(I - isA)^{-n}`. -/
+noncomputable def yosidaPow (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (n : ℕ) : E →L[ℂ] E :=
+  (yosidaFactor hsa hcl hs) ^ n
+
+/-- **Step 2: the powers are contractions, uniformly in `n` and `s`.** -/
+theorem norm_yosidaPow_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (n : ℕ) (y : E) :
+    ‖yosidaPow hsa hcl hs n y‖ ≤ ‖y‖ := by
+  induction n generalizing y with
+  | zero => simp [yosidaPow]
+  | succ n ih =>
+      have hstep : yosidaPow hsa hcl hs (n + 1) y
+          = yosidaPow hsa hcl hs n (yosidaFactor hsa hcl hs y) := by
+        simp [yosidaPow, pow_succ]
+      rw [hstep]
+      exact le_trans (ih _) (norm_yosidaFactor_apply_le hsa hcl hs y)
+
+omit [CompleteSpace E] in
+/-- `(I - isA)x` rewritten through the resolvent's own shift. -/
+theorem sub_smul_apply_eq {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    (x : E) - (Complex.I * (s : ℂ)) • A x
+      = (-(Complex.I * (s : ℂ))) • subZMap A (Complex.I * ((-s⁻¹ : ℝ) : ℂ)) x := by
+  have hs' : (s : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hcast : ((-s⁻¹ : ℝ) : ℂ) = -(s : ℂ)⁻¹ := by push_cast; ring
+  have hss : (-(Complex.I * (s : ℂ))) * (Complex.I * ((-s⁻¹ : ℝ) : ℂ)) = -1 := by
+    rw [hcast]
+    have hexp : (-(Complex.I * (s : ℂ))) * (Complex.I * -(s : ℂ)⁻¹)
+        = (Complex.I * Complex.I) * ((s : ℂ) * (s : ℂ)⁻¹) := by ring
+    rw [hexp, Complex.I_mul_I, mul_inv_cancel₀ hs', mul_one]
+  rw [subZMap_apply, smul_sub, smul_smul, hss, neg_one_smul, sub_neg_eq_add,
+    neg_smul]
+  abel
+
+/-- **`(I - isA)^{-1}` inverts `(I - isA)` on the domain.** -/
+theorem yosidaFactor_apply_of_mem (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    yosidaFactor hsa hcl hs ((x : E) - (Complex.I * (s : ℂ)) • A x) = (x : E) := by
+  rw [sub_smul_apply_eq hs x, yosidaFactor, smul_apply, map_smul,
+    resolventCLM_apply, resolvent_subZMap]
+  rw [smul_smul]
+  have hs' : (s : ℂ) ≠ 0 := by exact_mod_cast hs
+  have : (Complex.I / (s : ℂ)) * (-(Complex.I * (s : ℂ))) = 1 := by
+    field_simp
+    simp [Complex.I_sq]
+  rw [this, one_smul]
+
+/-- **Step 3: linear convergence on the domain.**
+
+`‖(I - isA)^{-1} y - y‖ ≤ |s|·‖A y‖`.  So `R_s → I` strongly on `A.domain`,
+with rate `|s|`, and density extends it to all of `E`. -/
+theorem norm_yosidaFactor_sub_self_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    ‖yosidaFactor hsa hcl hs (x : E) - (x : E)‖ ≤ |s| * ‖A x‖ := by
+  have hinv := yosidaFactor_apply_of_mem hsa hcl hs x
+  have hdiff : yosidaFactor hsa hcl hs ((Complex.I * (s : ℂ)) • A x)
+      = yosidaFactor hsa hcl hs (x : E) - (x : E) := by
+    have harg : (Complex.I * (s : ℂ)) • A x
+        = (x : E) - ((x : E) - (Complex.I * (s : ℂ)) • A x) := by abel
+    rw [harg, map_sub, hinv]
+  rw [← hdiff]
+  refine le_trans (norm_yosidaFactor_apply_le hsa hcl hs _) ?_
+  rw [norm_smul, norm_mul, Complex.norm_I, one_mul, Complex.norm_real,
+    Real.norm_eq_abs]
+
+/-- The domain is dense, so step 3 extends to all of `E` — the one remaining
+ingredient for strong convergence. -/
+theorem domain_dense (hsa : IsSelfAdjoint A) : Dense (A.domain : Set E) :=
+  hsa.dense_domain
+
+#print axioms norm_yosidaPow_apply_le
+#print axioms sub_smul_apply_eq
+#print axioms yosidaFactor_apply_of_mem
+#print axioms norm_yosidaFactor_sub_self_le
+#print axioms domain_dense
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
