@@ -319,6 +319,29 @@ theorem excess_cancel_neg' [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
   rw [excess, htot]
   linarith
 
+/-- **Regions whose exponents sum to a constant.**  If `X + Y` is constant and
+`X` is not almost everywhere constant, the value is strictly negative.
+
+This is the situation on a generically timelike minimiser of the causal
+action: there the total surface layer integral does not depend on the unitary
+at all, so any region and its complement satisfy the hypothesis. -/
+theorem excess_neg_of_add_eq_const [IsFiniteMeasure μ] [NeZero μ] {X Y : α → ℝ} {c : ℝ}
+    (hsum : ∀ x, X x + Y x = c)
+    (hX : Integrable X μ)
+    (hXe : Integrable (fun x => Real.exp (X x)) μ)
+    (hXe' : Integrable (fun x => Real.exp (-X x)) μ)
+    (hne : ¬ X =ᵐ[μ] Function.const α (⨍ x, X x ∂μ)) :
+    excess μ X Y < 0 := by
+  have hY : Y = fun x => -X x + c := by
+    funext x; linarith [hsum x]
+  have hconst : Integrable (fun x => Real.exp (X x + -X x)) μ := by
+    simp only [add_neg_cancel, Real.exp_zero]
+    exact integrable_const 1
+  have hshift := excess_add_const hXe hXe' hconst 0 c
+  simp only [add_zero] at hshift
+  rw [hY, hshift]
+  exact excess_cancel_neg' hX hXe hXe' hne
+
 /-- When the two regions agree, the combination is non-negative. -/
 theorem excess_self_nonneg [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
     (hXe : Integrable (fun x => Real.exp (X x)) μ)
@@ -378,6 +401,7 @@ theorem excess_self_pos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
 #print axioms excess_add_const
 #print axioms average_lt_cgf
 #print axioms excess_cancel_neg'
+#print axioms excess_neg_of_add_eq_const
 #print axioms excess_cancel
 #print axioms excess_cancel_neg
 #print axioms excess_self_nonneg

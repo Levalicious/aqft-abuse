@@ -444,6 +444,28 @@ is realised exactly.
 entropy is zero in the vacuum, so there `ℰ(V) = -(𝒮(V) + 𝒮(M ∖ V))`, and
 `ℰ ≥ 0` with both localised entropies `≥ 0` forces all three to vanish.
 
+**On a continuous minimiser.**  The octahedron is a discrete measure, which
+his unsoftened definition does not cover.  `experiments/cfs_continuous.py`
+uses the continuous minimiser of Finster–Schiefeneder's Example 6.1 (a density
+on three zonal bands, `τ < 1.00157`), with time the polar angle, past sets its
+level sets, his sign-change definition of the group subset, and regions `V`
+that are wedges in the azimuth.
+
+There the answer is the other horn of the dilemma.  For a generically timelike
+minimiser `∫ 𝒟(x,y) dρ(y)` is constant on all of `ℱ`, so the total surface
+layer integral is `ν₀·(ρ̃(Ω̃) - ρ(Ω))` and does not depend on the unitary at
+all (checked: standard deviation `1e-10` over 50000 rotations).  Hence his
+group subset is the whole group, the total entropy is exactly zero, and a
+region and its complement have exponents summing to a constant —
+`excess_neg_of_add_eq_const`.  Each wedge has zero mean, so its localised
+entropy is `≥ 0`, and `ℰ = -(𝒮(V) + 𝒮(M ∖ V)) < 0`: in all 18 cases tried
+(three time cuts, three wedge sizes, `β = 1, 5`), for instance
+`-0.01622 ± 0.00001` and `-0.39087 ± 0.00030`.
+
+So across the two proven minimisers both failures appear: negative localised
+entropy on the octahedron, negative entanglement entropy on the continuous
+one.  Not implemented here: his time cutoff `η` (taken to be 1) and `κ > 0`.
+
 This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
 at one configuration; whether actual surface layer integrals realise the
 cancelling or agreeing cases, and what his nested infima and `liminf` do, is
