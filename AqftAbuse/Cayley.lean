@@ -113,6 +113,105 @@ theorem norm_le_norm_sub_I (h : Symmetric D incl A) (x : D) :
   rw [norm_sub_I_eq_norm_add_I h x]
   exact norm_le_norm_add_I h x
 
+/-! ## The general estimate at any non-real `z`
+
+Everything above was done at `z = ±i`.  The argument never used anything about
+`i` beyond `Re i = 0` and `Im i ≠ 0`, and here is the statement that makes that
+explicit:
+
+  `‖(A - z)x‖² = ‖(A - Re z)x‖² + (Im z)² ‖x‖²`
+
+for symmetric `A` and **any** `z : ℂ`.  The cross term dies for the same reason
+as before — `⟪A x - (Re z)·x, x⟫` is real, because `A` is symmetric and `Re z`
+is — so the real and imaginary shifts simply do not interact.
+
+Three things follow at once, and each generalises a theorem proved separately
+above:
+
+* `|Im z|·‖x‖ ≤ ‖(A - z)x‖`, so `A - z` is bounded below whenever `z` is
+  non-real.  At `z = ∓i` this is `norm_le_norm_add_I`.
+* `‖(A - z̄)x‖ = ‖(A - z)x‖`, since conjugation flips `Im z` and the estimate
+  sees only its square.  At `z = i` this is `norm_sub_I_eq_norm_add_I`, the
+  isometry the Cayley transform rests on.
+* `‖(A - Re z)x‖ ≤ ‖(A - z)x‖`, the `A`-side domination.
+
+So the `±i` pair was never two cases: it is one estimate evaluated at `z` and
+`z̄`.  Migrating the surjectivity argument to general `z` is mechanical and is
+*not* done here — what is done is the analytic content it would rest on. -/
+
+/-- `⟪A x - r·x, x⟫` is real for real `r`: the shifted operator is still
+symmetric. -/
+theorem im_inner_sub_reSmul (h : Symmetric D incl A) (r : ℝ) (x : D) :
+    (⟪A x - (r : ℂ) • incl x, incl x⟫ : ℂ).im = 0 := by
+  rw [inner_sub_left, inner_smul_left, Complex.sub_im, Complex.mul_im,
+    inner_self_eq_norm_sq_to_K, im_inner_self h x]
+  simp [Complex.conj_ofReal, ← Complex.ofReal_pow]
+
+/-- The cross term between a real shift and the imaginary part vanishes. -/
+theorem re_inner_reSmul_imSmul (h : Symmetric D incl A) (r t : ℝ) (x : D) :
+    RCLike.re ⟪A x - (r : ℂ) • incl x, ((t : ℂ) * Complex.I) • incl x⟫ = 0 := by
+  have him := im_inner_sub_reSmul h r x
+  rw [inner_smul_right]
+  show (((t : ℂ) * Complex.I) * ⟪A x - (r : ℂ) • incl x, incl x⟫).re = 0
+  rw [Complex.mul_re, Complex.mul_re, Complex.mul_im]
+  simp only [Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im,
+    mul_zero, mul_one, zero_mul, sub_zero, zero_sub, add_zero]
+  rw [him]
+  ring
+
+/-- **The general estimate.**  Real and imaginary shifts do not interact. -/
+theorem norm_sub_smul_sq (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - z • incl x‖ ^ 2
+      = ‖A x - (z.re : ℂ) • incl x‖ ^ 2 + z.im ^ 2 * ‖incl x‖ ^ 2 := by
+  have hdecomp : A x - z • incl x
+      = (A x - (z.re : ℂ) • incl x) - ((z.im : ℂ) * Complex.I) • incl x := by
+    rw [sub_sub, ← add_smul]
+    congr 2
+    exact (Complex.re_add_im z).symm
+  have hn : ‖((z.im : ℂ) * Complex.I) • incl x‖ = |z.im| * ‖incl x‖ := by
+    rw [norm_smul, norm_mul, Complex.norm_I, mul_one, Complex.norm_real]
+    simp
+  rw [hdecomp, @norm_sub_sq ℂ, re_inner_reSmul_imSmul h z.re z.im x, hn]
+  rw [mul_pow, sq_abs]
+  ring
+
+/-- **`A - z` is bounded below for non-real `z`.**  Generalises
+`norm_le_norm_add_I`. -/
+theorem abs_im_mul_norm_le (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    |z.im| * ‖incl x‖ ≤ ‖A x - z • incl x‖ := by
+  have hsq := norm_sub_smul_sq h z x
+  have h1 := norm_nonneg (A x - (z.re : ℂ) • incl x)
+  have h2 := norm_nonneg (incl x)
+  have h3 := norm_nonneg (A x - z • incl x)
+  nlinarith [sq_abs z.im, abs_nonneg z.im]
+
+/-- **The `A`-side domination.** -/
+theorem norm_sub_reSmul_le (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - (z.re : ℂ) • incl x‖ ≤ ‖A x - z • incl x‖ := by
+  have hsq := norm_sub_smul_sq h z x
+  nlinarith [norm_nonneg (A x - (z.re : ℂ) • incl x), norm_nonneg (incl x),
+    norm_nonneg (A x - z • incl x), sq_nonneg z.im]
+
+/-- **The conjugate isometry.**
+
+`‖(A - z̄)x‖ = ‖(A - z)x‖`: conjugation flips `Im z`, and the estimate sees only
+its square.  At `z = i` this is exactly the isometry the Cayley transform rests
+on, so the `±i` pair was never two cases. -/
+theorem norm_sub_conj_smul_eq (h : Symmetric D incl A) (z : ℂ) (x : D) :
+    ‖A x - (starRingEnd ℂ z) • incl x‖ = ‖A x - z • incl x‖ := by
+  have ha := norm_nonneg (A x - (starRingEnd ℂ z) • incl x)
+  have hb := norm_nonneg (A x - z • incl x)
+  rw [← Real.sqrt_sq ha, ← Real.sqrt_sq hb, norm_sub_smul_sq h _ x,
+    norm_sub_smul_sq h z x]
+  simp
+
+#print axioms im_inner_sub_reSmul
+#print axioms re_inner_reSmul_imSmul
+#print axioms norm_sub_smul_sq
+#print axioms abs_im_mul_norm_le
+#print axioms norm_sub_reSmul_le
+#print axioms norm_sub_conj_smul_eq
+
 /-! ## Instantiation on `LinearPMap`, and where the analysis begins
 
 Everything above is pointwise and needs no linear structure, which is why it
