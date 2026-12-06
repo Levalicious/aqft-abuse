@@ -15,4 +15,5 @@ import AqftAbuse.CGMA
 import AqftAbuse.Borchers
 import AqftAbuse.Minkowski
 import AqftAbuse.Wedge
+import AqftAbuse.CausalOrder
 import AqftAbuse.Cayley
