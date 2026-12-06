@@ -181,9 +181,54 @@ really is combinatorics, and the audit detects exactly where analysis enters.
 BDFS say the same thing in prose: "the *only* role played by the modular groups
 `Δ_W^{it}` is to characterize algebraically the spectrum condition."
 
-**D. Full Araki.**  Blocked: a genuine Type III `Δ` is unbounded, and mathlib
-has essentially no unbounded operator theory.  Not a scoping choice — a missing
-prerequisite.
+**D. Minkowski geometry — built from zero.**
+
+Direct survey of mathlib at the pinned revision: `Lorentzian` appears
+**nowhere**.  `LorentzGroup`, `rapidity`, `lightCone`, `timelike`, `spacelike`:
+absent.  `Geometry/Manifold/` has a `Riemannian` directory and no
+pseudo-Riemannian one.  No Stone's theorem, no one-parameter unitary group.
+And every `Minkowski` in mathlib is *convex geometry* — the Minkowski gauge,
+the geometry of numbers, the Minkowski inequality — none of it spacetime.
+That name collision is a trap a careless grep walks straight into.
+
+Built from zero, then, which is a size estimate rather than a verdict.  The
+layer is wanted by more than this project, so it **depends on nothing else
+here** — `Minkowski.lean` imports only Mathlib and `Wedge.lean` imports only
+`Minkowski.lean`, checked in the build gate — and is meant to be extracted.
+
+| file | content |
+| --- | --- |
+| `Minkowski.lean` | signature `(+,-,-,-)`, causal trichotomy, reverse Cauchy–Schwarz, cone convexity, null cone rulings |
+| `Wedge.lean` | both wedges, the wedge as a convex cone, its null translation ray, causal complement |
+
+Three things worth naming.
+
+**Reverse Cauchy–Schwarz** without square roots.  Writing `s = spatial x y`,
+`s² ≤ |x⃗|²|y⃗|²` and `|x⃗|² < (x⁰)²` give `s² < (x⁰y⁰)²`, hence `s < x⁰y⁰`,
+which *is* `⟪x,y⟫ > 0`.  Staying with squares avoids `Real.sqrt` entirely.
+With `smul_future` this makes the future cone a genuine convex cone — the
+property any use of "lightcone overlap" rests on.  Promoting Lagrange's
+identity from `nlinarith` hints to an explicit theorem is what then made the
+*equality* case reachable: an estimate cannot say when it is tight.
+
+**The null translations preserving a wedge form a single ray.**  For
+future-directed lightlike `ℓ`, `|ℓ⁰| ≤ ℓ¹` forces `ℓ = (a,a,0,0)` with `a > 0`
+— the null condition collides with the bound and leaves no room.  This is why
+BDFS's Borchers relation carries one `ℓ` and one rate rather than a cone's
+worth of them.
+
+**Wedge duality is not a point-set equality.**  `W_R'` *strictly contains*
+`W_L`: the edge `{x⁰ = x¹ = 0}` is spacelike to the whole wedge and lies in
+neither, with the origin as witness.  The textbook identity holds for open
+regions modulo the edge.  Which retroactively justifies rung C: AQFT fixes the
+wedge involution combinatorially because the point-set version has a real
+defect, and `CGMAWithCommutant`'s `W ∘ W = W'` never meets it.
+
+**E. Full Araki, and the Lorentz group.**  Both blocked on the same missing
+prerequisite.  A genuine Type III `Δ` is unbounded; identifying the modular
+flow with a boost needs Stone's theorem and a spectrum condition on a unitary
+representation.  mathlib has essentially no unbounded operator theory, so
+neither is a scoping choice.
 
 ## Building
 
