@@ -1571,6 +1571,93 @@ theorem resolventCLM_commute (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
 #print axioms resolventCLM_sub_resolventCLM
 #print axioms resolventCLM_commute
 
+/-! ### Stone, step 5c: the Yosida approximation
+
+Comparing `(I - i(t/n)A)^{-n}` across different `n` directly is awkward — the
+exponents differ, so the telescoping estimate does not apply as it stands.  The
+classical fix is to replace `A` by a **bounded** approximation and exponentiate
+*that*, where the exponential is a power series.
+
+Rearranging `(I - isA)R_s = I` gives `isA R_s = R_s - I`, hence
+
+  `A_s := A R_s = (R_s - I)/(is)`
+
+which is manifestly bounded: a difference of contractions over `is`.  So
+`‖A_s‖ ≤ 2/|s|` with **no domain condition** — `A_s` is defined on all of `E`
+even though `A` is not.
+
+And on the domain `A_s y = R_s(A y)`, so step 4 gives `A_s y → A y` for free:
+the approximation converges because the resolvent does, read at `A y`. -/
+
+/-- **The Yosida approximation** `A_s = A(I - isA)^{-1} = (R_s - I)/(is)`,
+a bounded operator on all of `E`. -/
+noncomputable def yosidaApprox (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) : E →L[ℂ] E :=
+  ((Complex.I * (s : ℂ))⁻¹) • (yosidaFactor hsa hcl hs - 1)
+
+theorem yosidaApprox_apply (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    yosidaApprox hsa hcl hs y
+      = ((Complex.I * (s : ℂ))⁻¹) • (yosidaFactor hsa hcl hs y - y) := by
+  simp [yosidaApprox]
+
+/-- **It is bounded**, by `2/|s|`, with no domain condition. -/
+theorem norm_yosidaApprox_apply_le (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (y : E) :
+    ‖yosidaApprox hsa hcl hs y‖ ≤ (2 / |s|) * ‖y‖ := by
+  have hsabs : (0:ℝ) < |s| := abs_pos.mpr hs
+  have hscal : ‖((Complex.I * (s : ℂ))⁻¹)‖ = |s|⁻¹ := by
+    rw [norm_inv, norm_mul, Complex.norm_I, one_mul, Complex.norm_real,
+      Real.norm_eq_abs]
+  have hdiff : ‖yosidaFactor hsa hcl hs y - y‖ ≤ 2 * ‖y‖ := by
+    refine le_trans (norm_sub_le _ _) ?_
+    have := norm_yosidaFactor_apply_le hsa hcl hs y
+    linarith
+  rw [yosidaApprox_apply, norm_smul, hscal]
+  calc |s|⁻¹ * ‖yosidaFactor hsa hcl hs y - y‖
+      ≤ |s|⁻¹ * (2 * ‖y‖) :=
+        mul_le_mul_of_nonneg_left hdiff (by positivity)
+    _ = 2 / |s| * ‖y‖ := by field_simp
+
+/-- **On the domain it is `R_s ∘ A`.** -/
+theorem yosidaApprox_eq_of_mem (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {s : ℝ} (hs : s ≠ 0) (x : A.domain) :
+    yosidaApprox hsa hcl hs (x : E) = yosidaFactor hsa hcl hs (A x) := by
+  have hne : (Complex.I * (s : ℂ)) ≠ 0 := by
+    simp only [ne_eq, mul_eq_zero, Complex.I_ne_zero, false_or]
+    exact_mod_cast hs
+  have hinv := yosidaFactor_apply_of_mem hsa hcl hs x
+  have hlin : yosidaFactor hsa hcl hs (x : E)
+      - (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) = (x : E) := by
+    rw [← map_smul, ← map_sub]
+    exact hinv
+  have hexp : yosidaFactor hsa hcl hs (x : E)
+      = (x : E) + (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) :=
+    sub_eq_iff_eq_add.mp hlin
+  have hkey : yosidaFactor hsa hcl hs (x : E) - (x : E)
+      = (Complex.I * (s : ℂ)) • yosidaFactor hsa hcl hs (A x) := by
+    rw [hexp]; abel
+  rw [yosidaApprox_apply, hkey, smul_smul, inv_mul_cancel₀ hne, one_smul]
+
+/-- **Step 5c: `A_s → A` on the domain**, with the rate inherited from step 4.
+
+A corollary, not a new argument. -/
+theorem exists_delta_norm_yosidaApprox_sub_le (hsa : IsSelfAdjoint A)
+    (hcl : A.IsClosed) (x : A.domain) {ε : ℝ} (hε : 0 < ε) :
+    ∃ δ > 0, ∀ {s : ℝ} (hs : s ≠ 0), |s| < δ →
+      ‖yosidaApprox hsa hcl hs (x : E) - A x‖ < ε := by
+  obtain ⟨δ, hδpos, hδ⟩ :=
+    exists_delta_norm_yosidaFactor_sub_self_lt hsa hcl (A x) hε
+  refine ⟨δ, hδpos, ?_⟩
+  intro s hs hsδ
+  rw [yosidaApprox_eq_of_mem hsa hcl hs x]
+  exact hδ hs hsδ
+
+#print axioms yosidaApprox_apply
+#print axioms norm_yosidaApprox_apply_le
+#print axioms yosidaApprox_eq_of_mem
+#print axioms exists_delta_norm_yosidaApprox_sub_le
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
