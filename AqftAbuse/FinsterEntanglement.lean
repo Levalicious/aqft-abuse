@@ -188,6 +188,20 @@ theorem entanglement_nonneg_of_localized_nonpos {Stot SV SVc : ℝ}
     (ht : 0 ≤ Stot) (hV : SV ≤ 0) (hVc : SVc ≤ 0) : 0 ≤ Stot - SV - SVc := by
   linarith
 
+/-- **The vacuum dilemma.**  Finster proves the total entropy vanishes in the
+vacuum.  Then `ℰ(V) = -(𝒮(V) + 𝒮(M ∖ V))`, so `ℰ ≥ 0` together with
+non-negative localised entropies forces all of them to vanish.  In the vacuum,
+either `ℰ < 0`, or a localised entropy is negative, or everything is zero.
+
+This uses only his theorem and his definition of `ℰ`; no model is involved. -/
+theorem vacuum_dilemma {Stot SV SVc : ℝ} (hvac : Stot = 0)
+    (hE : 0 ≤ Stot - SV - SVc) (hV : 0 ≤ SV) (hVc : 0 ≤ SVc) :
+    SV = 0 ∧ SVc = 0 ∧ Stot - SV - SVc = 0 := by
+  rw [hvac] at hE ⊢
+  have h1 : SV = 0 := by linarith
+  have h2 : SVc = 0 := by linarith
+  exact ⟨h1, h2, by rw [h1, h2]; ring⟩
+
 /-- The entanglement-shaped combination at a fixed configuration. -/
 noncomputable def excess (μ : Measure α) (X Y : α → ℝ) : ℝ :=
   cgf μ (fun x => X x + Y x) - cgf μ X - cgf μ Y
@@ -357,6 +371,7 @@ theorem excess_self_pos [IsFiniteMeasure μ] [NeZero μ] {X : α → ℝ}
 #print axioms cgf_nonpos_of_nonpos
 #print axioms cgf_neg_of_nonpos
 #print axioms entanglement_nonneg_of_localized_nonpos
+#print axioms vacuum_dilemma
 #print axioms excess_nonneg_iff
 #print axioms excess_neg_iff
 #print axioms cgf_add_const

@@ -426,6 +426,24 @@ instead of his subset `𝒢^{t₀}`; every subset allowed as a past set; no time
 cutoff; `κ = 0` and the compact setting, which is where the octahedron is
 proved minimal.  Monte Carlo, not proof.
 
+**With the restrictions.**  `experiments/cfs_restricted.py` tightens two of
+those deviations.  (A) Past sets limited to the 44 half-space cuts of the
+octahedron, for both the vacuum past set and the minimisation: the localised
+entropy is still negative for every region (56 of 62 when the past set is a
+face, the rest zero).  (B) The group also limited to a shell around his
+`𝒢^{t₀}`, using `h = 1` only, which gives upper bounds on the localised
+entropies: again negative for every region, at shell widths of 2% and 0.2%.
+The shell does not thin out as it should — the total vanishes exactly on a
+positive-measure set of rotations — so his codimension-one requirement fails
+for this discrete measure, as his remark on non-continuum spacetimes
+anticipates.  When the past set is a face of the octahedron the total vanishes
+for *every* rotation, by antipodal symmetry, so the cancelling case `Y = -X`
+is realised exactly.
+
+`vacuum_dilemma` records what needs no model at all: he proves the total
+entropy is zero in the vacuum, so there `ℰ(V) = -(𝒮(V) + 𝒮(M ∖ V))`, and
+`ℰ ≥ 0` with both localised entropies `≥ 0` forces all three to vanish.
+
 This does **not** resolve his questions.  `X` and `Y` are arbitrary functions
 at one configuration; whether actual surface layer integrals realise the
 cancelling or agreeing cases, and what his nested infima and `liminf` do, is
