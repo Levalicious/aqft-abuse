@@ -113,6 +113,90 @@ theorem norm_le_norm_sub_I (h : Symmetric D incl A) (x : D) :
   rw [norm_sub_I_eq_norm_add_I h x]
   exact norm_le_norm_add_I h x
 
+/-! ## Instantiation on `LinearPMap`, and where the analysis begins
+
+Everything above is pointwise and needs no linear structure, which is why it
+was cheap.  Going further does need linearity: `A + i` being *injective* (not
+merely bounded below at each point) is a statement about `A(x - y)`.
+
+`LinearPMap` supplies exactly that — `map_sub`, `map_zero`, and a `CoeFun` on
+the domain submodule — so the estimate transfers with no cast fighting.
+
+Where this stops is `A ± i` being **surjective**, and the stopping point is
+honest rather than tactical.  The classical argument needs (i) `ran(A + i)`
+closed, which needs `A` closed *and* `E` complete, and (ii)
+`ran(A + i)^⊥ = ker(A† - i) = 0`, which needs `A† = A` and so the adjoint
+domain machinery.  Step (ii) is exactly where **self-adjoint** stops meaning
+**symmetric**: a merely symmetric operator can have `ran(A + i) ≠ E`, and the
+dimension of the defect is its *deficiency index*.  mathlib has nothing on
+deficiency indices — `deficiency` appears in one unrelated file — so that is
+the next thing to build, not the next thing to invoke. -/
+
+section PMap
+
+variable (A : E →ₗ.[ℂ] E)
+
+/-- Symmetry for a partially defined operator, in the form the estimate wants. -/
+def PMapSymmetric : Prop := ∀ x y : A.domain, ⟪A x, (y : E)⟫ = ⟪(x : E), A y⟫
+
+variable {A}
+
+/-- A symmetric `LinearPMap` satisfies the pointwise `Symmetric` used above,
+with the submodule inclusion as `incl`. -/
+theorem pmapSymmetric_toSymmetric (h : PMapSymmetric A) :
+    Symmetric A.domain (fun x : A.domain => (x : E)) (fun x : A.domain => A x) := h
+
+/-- **The estimate, on a `LinearPMap`.** -/
+theorem pmap_norm_add_I_sq (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x + Complex.I • (x : E)‖ ^ 2 = ‖A x‖ ^ 2 + ‖(x : E)‖ ^ 2 :=
+  norm_add_I_sq (pmapSymmetric_toSymmetric h) x
+
+theorem pmap_norm_le_norm_add_I (h : PMapSymmetric A) (x : A.domain) :
+    ‖(x : E)‖ ≤ ‖A x + Complex.I • (x : E)‖ :=
+  norm_le_norm_add_I (pmapSymmetric_toSymmetric h) x
+
+/-- **`A + i` is injective.**  Here linearity finally matters: the estimate is
+applied to `x - y`. -/
+theorem add_I_injective (h : PMapSymmetric A) {x y : A.domain}
+    (hxy : A x + Complex.I • (x : E) = A y + Complex.I • (y : E)) : x = y := by
+  have hz : A (x - y) + Complex.I • ((x - y : A.domain) : E) = 0 := by
+    rw [A.map_sub, Submodule.coe_sub, smul_sub]
+    rw [sub_add_sub_comm, hxy, sub_self]
+  have hle := pmap_norm_le_norm_add_I h (x - y)
+  rw [hz, norm_zero] at hle
+  have : ((x - y : A.domain) : E) = 0 := norm_le_zero_iff.mp hle
+  rw [Submodule.coe_sub, sub_eq_zero] at this
+  exact Subtype.ext this
+
+/-- **`A - i` is injective** too, by the isometry. -/
+theorem sub_I_injective (h : PMapSymmetric A) {x y : A.domain}
+    (hxy : A x - Complex.I • (x : E) = A y - Complex.I • (y : E)) : x = y := by
+  have hz : A (x - y) - Complex.I • ((x - y : A.domain) : E) = 0 := by
+    rw [A.map_sub, Submodule.coe_sub, smul_sub]
+    rw [sub_sub_sub_comm, hxy, sub_self]
+  have hle := norm_le_norm_sub_I (pmapSymmetric_toSymmetric h) (x - y)
+  rw [hz, norm_zero] at hle
+  have : ((x - y : A.domain) : E) = 0 := norm_le_zero_iff.mp hle
+  rw [Submodule.coe_sub, sub_eq_zero] at this
+  exact Subtype.ext this
+
+/-- **The Cayley transform, where it is defined.**
+
+`U` sends `(A + i)x` to `(A - i)x`.  `add_I_injective` makes that a function on
+`ran(A + i)` and `norm_sub_I_eq_norm_add_I` makes it an isometry.  What is *not*
+available is `ran(A + i) = E`; see the discussion above. -/
+theorem cayley_isometric (h : PMapSymmetric A) (x : A.domain) :
+    ‖A x - Complex.I • (x : E)‖ = ‖A x + Complex.I • (x : E)‖ :=
+  norm_sub_I_eq_norm_add_I (pmapSymmetric_toSymmetric h) x
+
+#print axioms pmapSymmetric_toSymmetric
+#print axioms pmap_norm_add_I_sq
+#print axioms add_I_injective
+#print axioms sub_I_injective
+#print axioms cayley_isometric
+
+end PMap
+
 #print axioms inner_self_conj
 #print axioms im_inner_self
 #print axioms re_inner_smul_I
