@@ -162,6 +162,14 @@ locality and Haag duality".  And `modConj_lmul_modConj` from `Polar.lean` turns
 out to be the `W₁ = W₂` instance of the CGMA condition: we proved its diagonal
 before knowing the condition existed.
 
+The index set turns out to be an **involutory rack, not a quandle**, and the
+distinction is the commutant's doing.  `circ_self_eq_iff` says idempotency
+`W ∘ W = W` holds exactly when an algebra equals its own commutant — for a
+factor, the trivial one.  Self-distributivity does hold, but only given
+`CovariantInvolutions` (`J_{W₁∘W₂} = J_{W₁}J_{W₂}J_{W₁}`), which is
+Tomita–Takesaki plus `J` fixing `Ω` and *not* part of the CGMA.  So the one
+axiom separating racks from quandles is precisely what wedge duality obstructs.
+
 The `2π` is also not what it looked like.  It lives in Borchers' relation
 `Δ^{it} V(ℓ) Δ^{-it} = V(e^{-2πt}ℓ)`, which BDFS call "precisely the
 relationship which would result if `Δ^{it}` implemented the subgroup of boosts
@@ -224,11 +232,30 @@ regions modulo the edge.  Which retroactively justifies rung C: AQFT fixes the
 wedge involution combinatorially because the point-set version has a real
 defect, and `CGMAWithCommutant`'s `W ∘ W = W'` never meets it.
 
-**E. Full Araki, and the Lorentz group.**  Both blocked on the same missing
-prerequisite.  A genuine Type III `Δ` is unbounded; identifying the modular
-flow with a boost needs Stone's theorem and a spectrum condition on a unitary
-representation.  mathlib has essentially no unbounded operator theory, so
-neither is a scoping choice.
+**E. Full Araki, and the Lorentz group.**  Both blocked on the same chain, and
+a direct survey corrected an earlier overstatement here.  mathlib *does* carry
+an unbounded-operator foundation: `Analysis/InnerProductSpace/LinearPMap.lean`
+gives partially defined operators, `LinearPMap.adjoint` (`T†`),
+`IsFormalAdjoint`, `adjoint_isClosed`, and `IsSelfAdjoint` with
+`dense_domain`.  What is missing is the **spectral theory above it**:
+
+* `spectralMeasure`, `projectionValued` — **zero files**, the foundational gap;
+* spectral theorem in infinite dimensions — `InnerProductSpace/Spectrum.lean`
+  gives real eigenvalues and orthogonal eigenspaces, then *finite-dimensional*
+  diagonalisation only;
+* the operator **Cayley transform**, essential self-adjointness, deficiency
+  indices, Stone's theorem, one-parameter unitary groups, the resolvent of an
+  unbounded operator — all absent.
+
+Two false leads for anyone repeating the survey: `Kato` in mathlib is
+Kruskal–Katona and Katona circles, and `Cayley` is Cayley graphs and
+Cayley–Hamilton.  Neither touches operator theory, exactly like `Minkowski`.
+
+The dependency order is PVMs → spectral theorem → Stone → spectrum condition
+→ Borchers → the `2π`.  But the classical shortcut avoids PVMs entirely: the
+Cayley transform `U = (A - i)(A + i)⁻¹` sends an unbounded self-adjoint `A` to
+a **unitary**, where mathlib's continuous functional calculus already works.
+So the next piece of work is that bridge, not a spectral-measure library.
 
 ## Building
 
