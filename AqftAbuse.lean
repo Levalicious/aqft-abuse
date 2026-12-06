@@ -18,3 +18,6 @@ import AqftAbuse.Wedge
 import AqftAbuse.CausalOrder
 import AqftAbuse.WedgeNet
 import AqftAbuse.Cayley
+import AqftAbuse.Bekenstein
+import AqftAbuse.Gibbs
+import AqftAbuse.FinsterJensen

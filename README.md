@@ -335,6 +335,41 @@ fails in the continuum.  `WedgeNet.lean` instantiates `CGMA` on the two
 wedges with the geometric reflection as the involution, and packages
 Borchers' containment `W + ℓ ⊆ W` as `WedgeTranslation`.
 
+**G. Physical statements — what the positivity chain says.**
+
+Rungs A to F are machinery.  These three files are the first that state
+something a physicist would recognise, and none of them needs anything past
+rung A.
+
+| file | result | statement |
+| --- | --- | --- |
+| `Bekenstein.lean` | `bekenstein_bound` | `S(ρ) - S(σ) ≤ ⟨K_σ⟩_ρ - ⟨K_σ⟩_σ`, with `K_σ = -log σ` |
+| | `bekenstein_gap` | `ΔK - ΔS = S(ρ‖σ)`, an identity for any Hermitian pair |
+| `Gibbs.lean` | `gibbs_variational` | `⟨log P⟩_ρ + S(ρ) ≤ log Tr P` |
+| | `gibbs_gap` | the defect is `S(ρ ‖ P / Tr P)` |
+| | `gibbs_attained` | equality at the Gibbs state, so it is a maximum |
+| `FinsterJensen.lean` | `finsterEntropy_nonneg` | `log ⨍ exp(βγ) dμ ≥ 0` when `⨍ γ dμ = 0` |
+| | `finsterEntropy_eq_zero_iff` | zero iff `βγ = 0` almost everywhere |
+
+**Bekenstein.**  Casini's form of the bound is positivity of relative entropy
+against the vacuum.  `bekenstein_gap` holds with no positivity or
+normalisation hypothesis, so the defect in the bound *is* the relative
+entropy; only its sign needs states.
+
+**Gibbs.**  `log Tr P = max_ρ { ⟨log P⟩_ρ + S(ρ) }`: the log-exponential
+functional is the Legendre dual of entropy, with relative entropy to the
+tilted reference as the exact defect.  That is the link between the two shapes
+of entropy in play — Araki's is a relative entropy, Finster's is a log of an
+averaged exponential.
+
+**Finster.**  The positivity claim in *A Notion of Entropy for Causal Fermion
+Systems*, and its equality case.  Scope matters here: `γ` is an arbitrary
+integrable function and `μ` an arbitrary finite non-zero measure.  The surface
+layer integral, the unitary group and the integrability of `γ` on it are
+hypotheses, not constructions, so this verifies the Jensen step and nothing
+else about causal fermion systems.  His open questions — subadditivity of the
+localised entropy, and the sign of the entanglement entropy — are untouched.
+
 ## Building
 
 `lake exe cache get` before the first build, or the mathlib compile will take
@@ -347,6 +382,8 @@ hours.  Pinned to `leanprover/lean4:v4.32.2` and the matching mathlib revision.
   [arXiv:1803.04993](https://arxiv.org/abs/1803.04993)
 * Casini, *Relative entropy and the Bekenstein bound*,
   [arXiv:0804.2182](https://arxiv.org/abs/0804.2182)
+* Finster, *A Notion of Entropy for Causal Fermion Systems*,
+  [arXiv:2103.14980](https://arxiv.org/abs/2103.14980)
 * Buchholz, Dreyer, Florig, Summers, *Geometric modular action and spacetime
   symmetry groups*, [math-ph/9805026](https://arxiv.org/abs/math-ph/9805026)
 * Bisognano, Wichmann, *On the duality condition for a Hermitian scalar
