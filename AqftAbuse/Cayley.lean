@@ -1500,6 +1500,77 @@ end Telescope
 #print axioms norm_pow_apply_le
 #print axioms norm_pow_apply_sub_pow_apply_le
 
+/-! ### Stone, step 5b: the first resolvent identity, and commutativity
+
+`R(z) - R(w) = (z - w)·R(z)R(w)`.
+
+The proof is injectivity of `A - z`: apply it to both sides and they agree, the
+left side because `A R(w)y = y + w·R(w)y` turns `(A - z)R(w)y` into
+`y + (w - z)R(w)y`.  No analysis — `bijective_subZ` does the work.
+
+Commutativity follows by adding the identity to its `z ↔ w` swap: the two
+prefactors cancel and leave `R(z)R(w) = R(w)R(z)`, which is step 5a's
+`Commute` hypothesis. -/
+
+/-- **The first resolvent identity.** -/
+theorem resolvent_sub_resolvent (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) (y : E) :
+    resolvent hsa hcl hz y - resolvent hsa hcl hw y
+      = (z - w) • resolvent hsa hcl hz
+          ((resolvent hsa hcl hw y : A.domain) : E) := by
+  have hinj := (bijective_subZ (pmapSelfAdjointAt_of_isSelfAdjoint hsa)
+    (pmapSymmetric_of_isSelfAdjoint hsa) hcl hz).1
+  refine hinj ?_
+  have hAw : A (resolvent hsa hcl hw y)
+      = y + w • ((resolvent hsa hcl hw y : A.domain) : E) :=
+    sub_eq_iff_eq_add.mp (apply_resolvent hsa hcl hw y)
+  have hleft : subZMap A z (resolvent hsa hcl hz y - resolvent hsa hcl hw y)
+      = (z - w) • ((resolvent hsa hcl hw y : A.domain) : E) := by
+    rw [map_sub, subZMap_resolvent, subZMap_apply, hAw, sub_smul]
+    abel
+  have hright : subZMap A z ((z - w) • resolvent hsa hcl hz
+      ((resolvent hsa hcl hw y : A.domain) : E))
+      = (z - w) • ((resolvent hsa hcl hw y : A.domain) : E) := by
+    rw [map_smul, subZMap_resolvent]
+  rw [hleft, hright]
+
+/-- Pointwise, in `E`. -/
+theorem resolventCLM_sub_resolventCLM (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) (y : E) :
+    resolventCLM hsa hcl hz y - resolventCLM hsa hcl hw y
+      = (z - w) • resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y) := by
+  have h := resolvent_sub_resolvent hsa hcl hz hw y
+  have hc := congrArg (fun x : A.domain => (x : E)) h
+  simpa using hc
+
+/-- **The resolvents commute.** -/
+theorem resolventCLM_commute (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {z w : ℂ} (hz : z.im ≠ 0) (hw : w.im ≠ 0) :
+    Commute (resolventCLM hsa hcl hz) (resolventCLM hsa hcl hw) := by
+  rcases eq_or_ne z w with rfl | hne
+  · exact Commute.refl _
+  · refine ContinuousLinearMap.ext fun y => ?_
+    have h1 := resolventCLM_sub_resolventCLM hsa hcl hz hw y
+    have h2 := resolventCLM_sub_resolventCLM hsa hcl hw hz y
+    have hzw : z - w ≠ 0 := sub_ne_zero.mpr hne
+    have h2' : (z - w) • resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)
+        = resolventCLM hsa hcl hz y - resolventCLM hsa hcl hw y := by
+      have hflip : (z - w) = -(w - z) := by ring
+      rw [hflip, neg_smul, ← h2]
+      abel
+    have key : (z - w) • (resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y)
+        - resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)) = 0 := by
+      rw [smul_sub, ← h1, h2', sub_self]
+    rcases smul_eq_zero.mp key with h | h
+    · exact absurd h hzw
+    · show resolventCLM hsa hcl hz (resolventCLM hsa hcl hw y)
+          = resolventCLM hsa hcl hw (resolventCLM hsa hcl hz y)
+      rwa [sub_eq_zero] at h
+
+#print axioms resolvent_sub_resolvent
+#print axioms resolventCLM_sub_resolventCLM
+#print axioms resolventCLM_commute
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
