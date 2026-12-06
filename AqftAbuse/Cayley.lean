@@ -943,6 +943,65 @@ theorem apply_sub_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) (y : E) :
 #print axioms sub_cayley_mem_domain
 #print axioms apply_sub_cayley
 
+/-! ### `range (1 - U)` is exactly the domain
+
+The sharp form of the previous section's observation.  `sub_cayley_mem_domain`
+gave one inclusion; the other is as easy, since `v ∈ A.domain` is hit by
+`y = (A + i)((2i)⁻¹·v)`.
+
+The consequence is the whole story about `z = 1`.  `1 - U` is surjective
+**exactly** when `A.domain = ⊤` — that is, exactly when `A` is everywhere
+defined.  For a genuinely unbounded `A` the range is dense and proper, `1` sits
+in the spectrum of `U`, and a function pulled back along `z ↦ i(1+z)/(1-z)`
+must extend continuously there to be fed to `cfc`.
+
+Which pins down the calculus available for free: `f(A) := g(U)` with
+`g = f ∘ (inverse Cayley)` works for continuous `f` admitting a limit at
+infinity — the **bounded** calculus.  `f = id` recovers `A` itself and fails,
+correctly, since `A` is unbounded.  Nothing here fakes the unbounded calculus;
+the boundary is where the mathematics puts it. -/
+
+theorem exists_sub_cayley_eq (hsa : IsSelfAdjoint A) (hcl : A.IsClosed)
+    {v : E} (hv : v ∈ A.domain) : ∃ y : E, y - cayley hsa hcl y = v := by
+  set x : A.domain := ((2 * Complex.I)⁻¹ : ℂ) • (⟨v, hv⟩ : A.domain) with hxdef
+  refine ⟨A x + Complex.I • (x : E), ?_⟩
+  rw [cayley_addIMap hsa hcl x]
+  have halg : (A x + Complex.I • (x : E)) - (A x - Complex.I • (x : E))
+      = (2 * Complex.I) • (x : E) := by rw [two_mul, add_smul]; abel
+  rw [halg, hxdef]
+  have h2 : (2 * Complex.I) ≠ 0 := by simp [Complex.I_ne_zero]
+  simp only [Submodule.coe_smul, smul_smul, mul_inv_cancel₀ h2, one_smul]
+
+/-- **`range (1 - U) = A.domain`.** -/
+theorem range_sub_cayley (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Set.range (fun y => y - cayley hsa hcl y) = (A.domain : Set E) := by
+  ext v
+  constructor
+  · rintro ⟨y, rfl⟩
+    exact sub_cayley_mem_domain hsa hcl y
+  · intro hv
+    exact exists_sub_cayley_eq hsa hcl hv
+
+/-- **`1 - U` is surjective exactly when `A` is everywhere defined.**
+
+So for a genuinely unbounded `A` it is not, which is precisely why `1` lies in
+the spectrum of `U` and why only the bounded calculus pulls back. -/
+theorem sub_cayley_surjective_iff (hsa : IsSelfAdjoint A) (hcl : A.IsClosed) :
+    Function.Surjective (fun y => y - cayley hsa hcl y) ↔ A.domain = ⊤ := by
+  rw [← Set.range_eq_univ, range_sub_cayley hsa hcl]
+  constructor
+  · intro h
+    apply SetLike.coe_injective
+    rw [h]
+    simp
+  · intro h
+    rw [h]
+    simp
+
+#print axioms exists_sub_cayley_eq
+#print axioms range_sub_cayley
+#print axioms sub_cayley_surjective_iff
+
 end Closed
 
 #print axioms pmapSymmetric_toSymmetric
